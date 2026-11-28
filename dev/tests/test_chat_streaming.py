@@ -1,22 +1,24 @@
 import importlib
+import io
 import json
 import sys
 import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 citadelle_memory = importlib.import_module("citadelle_memory")
 login_server = importlib.import_module("login_server")
-from _helpers import (
-    SESSION_COOKIE_NAME,
-    api_post,
-    api_test_context,
-    create_test_user,
-    login_as,
-)
+_helpers = importlib.import_module("_helpers")
+SESSION_COOKIE_NAME = _helpers.SESSION_COOKIE_NAME
+api_post = _helpers.api_post
+api_test_context = _helpers.api_test_context
+create_test_user = _helpers.create_test_user
+login_as = _helpers.login_as
 
 
 class _FakeSseResponse:
@@ -53,6 +55,25 @@ def _call_stream(events, *, session_id=None, on_chunk=None):
     return result, urlopen
 
 
+def _call_json(response_data):
+    response = io.BytesIO(json.dumps(response_data).encode("utf-8"))
+    with (
+        patch.object(
+            login_server.urllib.request,
+            "urlopen",
+            return_value=response,
+        ) as urlopen,
+        patch.object(login_server, "record_inference"),
+    ):
+        result = login_server.call_llamafile(
+            [{"role": "user", "content": "Salut"}],
+            user_id=1,
+            session_id=None,
+            stream=False,
+        )
+    return result, urlopen
+
+
 def test_stream_relays_content_only_and_ignores_reasoning():
     chunks = []
     events = [
@@ -67,7 +88,7 @@ def test_stream_relays_content_only_and_ignores_reasoning():
             }]
         },
         {"choices": [{"delta": {"content": " le monde"}}]},
-        {"choices": [{"delta": {"content": "!"}}]},
+        {"choices": [{"delta": {"content": "!"}, "finish_reason": "stop"}]},
     ]
 
     result, urlopen = _call_stream(events, on_chunk=chunks.append)
@@ -77,6 +98,72 @@ def test_stream_relays_content_only_and_ignores_reasoning():
     payload = json.loads(urlopen.call_args.args[0].data)
     assert payload["stream"] is True
     assert "reasoning_content" not in "".join(chunks)
+
+
+def test_stream_empty_length_reports_budget_exhaustion():
+    events = [
+        {"choices": [{"delta": {}, "finish_reason": "length"}]},
+    ]
+
+    with pytest.raises(
+        login_server.LoginError,
+        match="Le modèle a épuisé son budget avant de répondre",
+    ):
+        _call_stream(events)
+
+
+def test_stream_length_marks_partial_response_as_truncated():
+    chunks = []
+    events = [
+        {"choices": [{"delta": {"content": "Partielle"}}]},
+        {"choices": [{"delta": {}, "finish_reason": "length"}]},
+    ]
+
+    result, _ = _call_stream(events, on_chunk=chunks.append)
+
+    marker = "\n\n[Réponse tronquée : limite de génération atteinte.]"
+    assert result == "Partielle" + marker
+    assert chunks == ["Partielle", marker]
+
+
+@pytest.mark.parametrize("content", ["", None])
+def test_nonstream_empty_length_reports_budget_exhaustion(content):
+    response_data = {
+        "choices": [{
+            "message": {"content": content},
+            "finish_reason": "length",
+        }],
+    }
+
+    with pytest.raises(
+        login_server.LoginError,
+        match="Le modèle a épuisé son budget avant de répondre",
+    ):
+        _call_json(response_data)
+
+
+def test_nonstream_length_marks_partial_response_as_truncated():
+    response_data = {
+        "choices": [{
+            "message": {"content": "Partielle"},
+            "finish_reason": "length",
+        }],
+    }
+
+    result, _ = _call_json(response_data)
+
+    assert result == (
+        "Partielle\n\n[Réponse tronquée : limite de génération atteinte.]"
+    )
+
+
+def test_chat_ui_preserves_budget_error_for_nonstream_responses():
+    script = (Path(login_server.WEB_DIR) / "chat.js").read_text(
+        encoding="utf-8"
+    )
+
+    assert "budgetExhaustedMessage" in script
+    assert "errorData.error === wrappedBudgetExhaustedMessage" in script
 
 
 def test_stream_accumulates_only_delta_content():
@@ -154,6 +241,34 @@ def _post_message(opener, base_url, token, session_id, body):
     from _helpers import open_no_redirect
 
     return open_no_redirect(opener, request)
+
+
+def test_stream_budget_error_is_forwarded_to_the_chat_client():
+    message = "Le modèle a épuisé son budget avant de répondre."
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _create_session(opener, base_url, token)
+        with patch.object(
+            login_server,
+            "call_llamafile",
+            side_effect=login_server.LoginError(message),
+        ):
+            response = _post_message(
+                opener,
+                base_url,
+                token,
+                session_id,
+                {"content": "Question", "stream": True},
+            )
+            with response:
+                events = [
+                    json.loads(line[6:])
+                    for line in response.read().decode("utf-8").splitlines()
+                    if line.startswith("data: ")
+                ]
+
+    assert {"error": message} in events
 
 
 def test_post_stream_false_keeps_json_response():

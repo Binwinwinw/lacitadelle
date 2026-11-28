@@ -267,7 +267,7 @@ def test_upload_followup_and_reload_reuse_the_conversation_document():
                 assert response.code == 201
             first_prompt = call_model.call_args_list[0][0][0][-1]["content"]
             assert private_text in first_prompt
-            assert call_model.call_args_list[0][1]["max_tokens"] == 1024
+            assert call_model.call_args_list[0][1]["max_tokens"] == 2048
 
             with open_no_redirect(
                 opener,
@@ -933,3 +933,43 @@ def test_chat_html_exposes_document_controls():
     assert "/api/chat/upload/capabilities" in script
     assert "chatDocumentFile.accept" in script
     assert "/api/chat/document/" in script
+
+
+def test_chat_document_reminder_is_rendered_as_a_distinct_safe_bubble():
+    web_dir = Path(login_server.WEB_DIR)
+    script = (web_dir / "chat.js").read_text(encoding="utf-8")
+    style = (web_dir / "style.css").read_text(encoding="utf-8")
+
+    assert "function updateChatDocumentReminder()" in script
+    assert "Basé sur le fichier joint :" in script
+    assert "reminderLabel.textContent" in script
+    assert "if (existingReminder) existingReminder.remove();" in script
+    assert 'reminderButton.setAttribute(' in script
+    assert '"aria-label"' in script
+    assert 'addEventListener("click", removeChatDocument)' in script
+    assert "lastAssistantMessage.after(reminder)" in script
+    assert script.count("updateChatDocumentReminder();") >= 5
+    assert ".chat-document-reminder" in style
+
+
+def test_chat_upload_selection_rejects_unannounced_formats_before_upload():
+    script = (Path(login_server.WEB_DIR) / "chat.js").read_text(
+        encoding="utf-8"
+    )
+    handler_start = script.index("function handleChatDocumentFileSelection()")
+    handler_end = script.index("\nasync function uploadChatDocument", handler_start)
+    selection_handler = script[handler_start:handler_end]
+
+    assert "await chatUploadCapabilitiesPromise" in selection_handler
+    assert "chatUploadExtensions = new Set(extensions)" in script
+    assert "chatUploadExtensions.has(extension)" in selection_handler
+    rejection = selection_handler.split(
+        "if (!chatUploadExtensions.has(extension))",
+        maxsplit=1,
+    )[1].split("\n\t}", maxsplit=1)[0]
+    assert "Format non pris en charge." in rejection
+    assert "return;" in rejection
+    assert "uploadChatDocument" not in rejection
+    assert rejection.index("return;") < selection_handler.index(
+        "uploadChatDocument(file);"
+    )

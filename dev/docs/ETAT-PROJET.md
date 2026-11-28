@@ -40,9 +40,9 @@ GO, et ne sont pas comparables aux notes sur cinq critères de
 
 ## Tests et décisions
 
-- **Dernière suite complète enregistrée** : `409 passed in 112.56s` au GO
-  16-MULTIFORMAT-D du 2026-11-28. C1 avait enregistré `402 passed in 113.83s`;
-  C0A-3 avait enregistré `396 passed in 114.25s`.
+- **Dernière suite complète enregistrée** : `418 passed in 108.58s` au GO
+  16-CHAT-TRUNCATION du 2026-11-28. D2 avait enregistré `411 passed in 141.68s`;
+  D `409 passed in 112.56s`; C1 `402 passed in 113.83s`.
 - **Décisions datées** : 139 entrées, comptées dans
   [.memory/decisions.md](../../.memory/decisions.md) le 2026-11-27. Le comptage
   est calculé sur les titres `## [AAAA-MM-JJ]`; les décisions #134 et #135
@@ -86,12 +86,15 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   vérifié le parcours et les limites. La clôture finale des livrables centraux
   est consignée par la décision #132; les autres tâches restent des reports.
 - `16-MULTIFORMAT` reste ouvert après arbitrages A/B et décisions #137–#139.
-  C1 et D sont livrés sous Windows : les capacités authentifiées alimentent le
-  bouton et l’attribut `accept`; `user` reçoit `.md`/`.txt`, `admin` aussi `.sql`.
-  Linux/macOS ne reçoivent que `.md` tant que le drapeau explicite est désactivé.
-  C0b Linux/macOS reste reporté, sans résultat présumé; CSV/JSON attendent C0b.
-  #139 permet `.txt`/`.sql` POSIX après vérification propre. C2–C4 restent à
-  réaliser; le prochain GO est à choisir.
+  C1, D, D2 et D3 sont livrés sous Windows : les capacités authentifiées
+  alimentent le bouton et l’attribut `accept`; `user` reçoit `.md`/`.txt`,
+  `admin` aussi `.sql`. D2 rappelle le fichier actif et vérifie le format avant
+  l’upload. D3 traite `finish_reason=length`, signale les réponses coupées et
+  réserve 2 048 tokens à la réponse documentaire dans le budget estimé de 8 000.
+  Le serveur reste l’autorité. Linux/macOS ne reçoivent que `.md` tant que le
+  drapeau explicite est désactivé. C0b Linux/macOS reste reporté, sans résultat
+  présumé; CSV/JSON attendent C0b. #139 permet `.txt`/`.sql` POSIX après
+  vérification propre. C2–C4 restent à réaliser; le prochain GO est à choisir.
   `.md`, `.txt`, `.csv`, `.json` et `.sql` sont approuvés comme périmètre futur;
   CSV/JSON seront lus structurellement et Markdown/TXT/SQL comme texte non
   exécuté. L’option C de contexte est retenue avec valeurs de départ révisables;

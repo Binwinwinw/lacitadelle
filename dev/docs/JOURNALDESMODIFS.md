@@ -2,6 +2,38 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-11-28] GO 16-CHAT-TRUNCATION — traitement des réponses coupées
+
+**Commit** : aucun; le GO n’autorise aucun commit.
+**Fichiers modifiés** : `AGENTS.md`, `TODO.md`, `dev/docs/BACKLOG.md`,
+`dev/docs/CARTE-DEPOT.md`, `dev/docs/ETAT-PROJET.md`,
+`dev/docs/JOURNALDESMODIFS.md`, `dev/docs/JOURNALDEBORD.md`,
+`dev/docs/PHASE16-RESTE.md`, `dev/docs/SPEC-FICHIERS-CHAT.md`,
+`dev/tests/test_chat_documents.py`, `dev/tests/test_chat_streaming.py`,
+`dev/tools/login_server.py` et `dev/tools/web/chat.js`.
+**Raison** : distinguer le budget épuisé sans contenu d’une réponse partielle,
+au lieu de traiter les deux cas comme une réponse vide.
+**Impact** : finish_reason traité en stream et hors stream; marque explicite
+des réponses partielles; plafond documentaire à 2 048 tokens, budget total
+estimé maintenu à 8 000. Test direct local documenté; suite complète à 418
+tests. Aucun format, dépendance, schéma ou README modifié.
+Prochaine étape : GO distinct à choisir par le Décideur.
+
+## [2026-11-28] GO 16-MULTIFORMAT-D2 — rappel du fichier actif
+
+**Commit** : aucun; le GO n’autorise aucun commit.
+**Fichiers modifiés** : `AGENTS.md`, `TODO.md`, `dev/docs/BACKLOG.md`,
+`dev/docs/CARTE-DEPOT.md`, `dev/docs/ETAT-PROJET.md`,
+`dev/docs/JOURNALDESMODIFS.md`, `dev/docs/JOURNALDEBORD.md`,
+`dev/docs/PHASE16-RESTE.md`, `dev/docs/SPEC-FICHIERS-CHAT.md`,
+`dev/tests/test_chat_documents.py`, `dev/tools/web/chat.js` et
+`dev/tools/web/style.css`.
+**Raison** : rappeler le document actif sous la dernière réponse et refuser
+localement les formats non annoncés, sans modifier l’API.
+**Impact** : deux tests de contenu ajoutés; suite complète à 411 tests,
+Ruff et `node --check` propres. Aucun README, schéma, format ou dépendance
+modifié. Prochaine étape : GO distinct à choisir par le Décideur.
+
 ## [2026-11-28] GO 16-MULTIFORMAT-D — bouton et capacités d’upload
 
 **Commit** : ce commit local; hash vérifiable dans l’historique Git.

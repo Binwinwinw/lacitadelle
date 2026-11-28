@@ -26,14 +26,16 @@
 
 - [lancer.py](../tools/lancer.py) : `IS_FROZEN`, `main`, `select_model_path`, `start_llamafile`; le dispatch figé utilise `--citadelle-proxy`.
 - Windows lance llamafile dans une nouvelle console; Linux/macOS utilisent `sh -c`, `exec` et une session isolée.
-- [login_server.py](../tools/login_server.py) : `main`, `do_GET`, `do_POST` et handlers HTTP/API.
+- [login_server.py](../tools/login_server.py) : `main`, `do_GET`, `do_POST`, `call_llamafile` et handlers HTTP/API; `finish_reason=length` distingue vide et tronqué.
 - Tests : [test_cross_platform.py](../tests/test_cross_platform.py), [test_packaging.py](../tests/test_packaging.py), [test_login_routes.py](../tests/test_login_routes.py).
 
 ## Rendu Markdown du chat
 
 - [chat.html](../tools/web/chat.html) charge Marked et DOMPurify avant [chat.js](../tools/web/chat.js).
 - `renderMarkdown` assainit le HTML; `createMessage` et `renderAssistantMarkdown` insèrent le résultat.
-- Tests : [test_chat_markdown.py](../tests/test_chat_markdown.py), [test_chat_documents.py](../tests/test_chat_documents.py).
+- `updateChatDocumentReminder` rappelle le fichier actif; `handleChatDocumentFileSelection` prévalide les capacités annoncées. Le serveur reste l’autorité.
+- `.chat-document-reminder` est défini dans [style.css](../tools/web/style.css).
+- Tests : [test_chat_markdown.py](../tests/test_chat_markdown.py), [test_chat_documents.py](../tests/test_chat_documents.py), [test_chat_streaming.py](../tests/test_chat_streaming.py).
 
 ## Sonde C0 et prototype
 

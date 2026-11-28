@@ -129,7 +129,13 @@ POSIX_CHAT_TEXT_UPLOADS_ENABLED = False
 MAX_DOCUMENT_CONTEXT_TOKENS = 1_500
 MAX_DOCUMENT_CONTEXT_CHARS = MAX_DOCUMENT_CONTEXT_TOKENS * 4
 MAX_DOCUMENT_PASSAGES = 12
-MAX_CHAT_RESPONSE_TOKENS = 1_024
+MAX_CHAT_RESPONSE_TOKENS = 2_048
+CHAT_RESPONSE_TRUNCATION_MARKER = (
+    "\n\n[Réponse tronquée : limite de génération atteinte.]"
+)
+CHAT_RESPONSE_BUDGET_EXHAUSTED_MESSAGE = (
+    "Le modèle a épuisé son budget avant de répondre."
+)
 CSRF_TOKEN_HEADER = "X-CSRF-Token"
 CSRF_EXEMPT_PATHS = {"/login", "/register"}
 SESSION_MSG_RE = re.compile(r"^/api/sessions/(\d+)/messages$")
@@ -2732,6 +2738,22 @@ def _build_document_user_content(
     )
 
 
+def _finalize_llamafile_content(
+    content: str,
+    finish_reason: str | None,
+    on_chunk: Callable[[str], None] | None = None,
+) -> str:
+    if finish_reason == "length":
+        if not content.strip():
+            raise LoginError(CHAT_RESPONSE_BUDGET_EXHAUSTED_MESSAGE)
+        content += CHAT_RESPONSE_TRUNCATION_MARKER
+        if on_chunk is not None:
+            on_chunk(CHAT_RESPONSE_TRUNCATION_MARKER)
+    if not content.strip():
+        raise LoginError("Réponse llamafile vide ou invalide")
+    return content
+
+
 def call_llamafile(
     messages: list[dict],
     user_id: int,
@@ -2778,6 +2800,7 @@ def call_llamafile(
                     full_response: list[str] = []
                     stream_usage = None
                     stream_done = False
+                    stream_finish_reason = None
                     for raw_line in response:
                         line = raw_line.decode("utf-8").strip()
                         if not line.startswith("data:"):
@@ -2802,6 +2825,9 @@ def call_llamafile(
                         choice = choices[0]
                         if not isinstance(choice, dict):
                             continue
+                        finish_reason = choice.get("finish_reason")
+                        if isinstance(finish_reason, str):
+                            stream_finish_reason = finish_reason
                         delta = choice.get("delta")
                         if not isinstance(delta, dict):
                             continue
@@ -2813,8 +2839,11 @@ def call_llamafile(
                     if not stream_done:
                         raise LoginError("Flux SSE llamafile incomplet")
                     content = "".join(full_response)
-                    if not content.strip():
-                        raise LoginError("Réponse llamafile vide ou invalide")
+                    content = _finalize_llamafile_content(
+                        content,
+                        stream_finish_reason,
+                        on_chunk,
+                    )
                     if session_id is not None:
                         add_message(session_id, "assistant", content)
                     response_data = {"usage": stream_usage}
@@ -2859,11 +2888,16 @@ def call_llamafile(
 
         if not stream:
             try:
-                content = response_data["choices"][0]["message"]["content"]
+                choice = response_data["choices"][0]
+                content = choice["message"]["content"]
+                finish_reason = choice.get("finish_reason")
             except (KeyError, IndexError, TypeError) as exc:
                 raise LoginError(f"Réponse llamafile inattendue : {exc}") from exc
-            if not isinstance(content, str) or not content.strip():
+            if content is None and finish_reason == "length":
+                content = ""
+            elif not isinstance(content, str):
                 raise LoginError("Réponse llamafile vide ou invalide")
+            content = _finalize_llamafile_content(content, finish_reason)
         status = "ok"
         return content
     finally:

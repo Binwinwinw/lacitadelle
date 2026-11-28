@@ -41,6 +41,8 @@ const workflowsByExtension = {
 	".sql": "analyse_sql",
 };
 const allowedChatUploadExtensions = new Set([".md", ".txt", ".sql"]);
+let chatUploadExtensions = new Set();
+let chatUploadCapabilitiesPromise = Promise.resolve();
 
 function renderMarkdown(content) {
 	if (!window.marked || !window.DOMPurify) {
@@ -95,6 +97,7 @@ async function loadChatDocumentCapabilities() {
 			return;
 		}
 		chatDocumentFile.accept = extensions.join(",");
+		chatUploadExtensions = new Set(extensions);
 		chatDocumentFormats.textContent =
 			`Formats disponibles : ${extensions.join(", ")}`;
 	} catch (error) {
@@ -136,6 +139,45 @@ function updateChatDocumentControls() {
 	}
 	removeChatDocumentButton.hidden = !hasDocument;
 	removeChatDocumentButton.disabled = busy;
+	const reminderButton = messagesDiv.querySelector(
+		".chat-document-reminder button",
+	);
+	if (reminderButton) reminderButton.disabled = busy;
+}
+
+function updateChatDocumentReminder() {
+	const existingReminder = messagesDiv.querySelector(
+		".chat-document-reminder",
+	);
+	if (existingReminder) existingReminder.remove();
+	if (currentChatDocument === null) return;
+
+	const fileName = currentChatDocument.metadata.file_name;
+	const reminder = document.createElement("div");
+	reminder.className = "chat-document-reminder";
+	const reminderLabel = document.createElement("span");
+	reminderLabel.textContent = `Basé sur le fichier joint : ${fileName}`;
+	const reminderButton = document.createElement("button");
+	reminderButton.type = "button";
+	reminderButton.textContent = "Retirer";
+	reminderButton.setAttribute(
+		"aria-label",
+		`Retirer le fichier joint ${fileName}`,
+	);
+	reminderButton.disabled =
+		isSending || isAnalyzingDocument || isManagingChatDocument;
+	reminderButton.addEventListener("click", removeChatDocument);
+	reminder.append(reminderLabel, reminderButton);
+
+	const assistantMessages = messagesDiv.querySelectorAll(
+		".message.assistant:not(.loading)",
+	);
+	const lastAssistantMessage = assistantMessages[assistantMessages.length - 1];
+	if (lastAssistantMessage) {
+		lastAssistantMessage.after(reminder);
+	} else {
+		messagesDiv.appendChild(reminder);
+	}
 }
 
 function createMessage(role, content) {
@@ -302,6 +344,7 @@ async function selectSession(sessionId) {
 		if (!data.messages || data.messages.length === 0) {
 			showMessagesPlaceholder("Commencez la conversation.");
 		}
+		updateChatDocumentReminder();
 		userInput.disabled = false;
 		sendBtn.disabled = false;
 		updateAnalyzeDocumentButton();
@@ -313,6 +356,31 @@ async function selectSession(sessionId) {
 		showMessagesPlaceholder("Impossible de charger cette conversation.");
 		updateChatDocumentControls();
 	}
+}
+
+async function handleChatDocumentFileSelection() {
+	const file = chatDocumentFile.files[0];
+	if (!file) return;
+	await chatUploadCapabilitiesPromise;
+	if (chatDocumentFile.files[0] !== file) return;
+	if (chatUploadExtensions.size === 0) {
+		showStatus("Impossible de charger les formats disponibles.", true);
+		chatDocumentFile.value = "";
+		return;
+	}
+	const extensionIndex = file.name.lastIndexOf(".");
+	const extension = extensionIndex > 0
+		? file.name.slice(extensionIndex).toLowerCase()
+		: "";
+	if (!chatUploadExtensions.has(extension)) {
+		showStatus(
+			`Format non pris en charge. Formats disponibles : ${Array.from(chatUploadExtensions).join(", ")}.`,
+			true,
+		);
+		chatDocumentFile.value = "";
+		return;
+	}
+	uploadChatDocument(file);
 }
 
 async function uploadChatDocument(file) {
@@ -361,6 +429,7 @@ async function uploadChatDocument(file) {
 			id: data.document_id,
 			metadata: data.metadata,
 		};
+		updateChatDocumentReminder();
 		showStatus(`Document joint : ${data.metadata.file_name}`);
 	} catch (error) {
 		showStatus(`Erreur réseau : ${error.message}`, true);
@@ -402,6 +471,7 @@ async function removeChatDocument() {
 			return;
 		}
 		currentChatDocument = null;
+		updateChatDocumentReminder();
 		showStatus(
 			"Document retiré; les messages restent dans l’historique."
 		);
@@ -452,8 +522,14 @@ async function sendMessage(content) {
 		}
 		if (!response.ok) {
 			const errorData = await response.json().catch(() => ({}));
+			const budgetExhaustedMessage =
+				"Le modèle a épuisé son budget avant de répondre.";
+			const wrappedBudgetExhaustedMessage =
+				`Erreur du modèle : ${budgetExhaustedMessage}`;
 			const message = response.status === 502
-				? "Le modèle est indisponible. Réessayez."
+				? errorData.error === wrappedBudgetExhaustedMessage
+					? budgetExhaustedMessage
+					: "Le modèle est indisponible. Réessayez."
 				: errorData.error || "Erreur lors de l'envoi du message.";
 			showStatus(message, true);
 			return;
@@ -466,6 +542,7 @@ async function sendMessage(content) {
 			messagesDiv.appendChild(
 				createMessage("assistant", data.assistant_message.content)
 			);
+			updateChatDocumentReminder();
 			messagesDiv.scrollTop = messagesDiv.scrollHeight;
 			userInput.value = "";
 			showStatus("");
@@ -529,6 +606,7 @@ async function sendMessage(content) {
 						assistantMessage.appendChild(durationSpan);
 					}
 					showStatus("");
+					updateChatDocumentReminder();
 					streamFinished = true;
 					return;
 				}
@@ -683,6 +761,7 @@ workflowForm.addEventListener("submit", async (event) => {
 			createMessage("user", `Analyser ${path}\n${prompt}`)
 		);
 		messagesDiv.appendChild(createMessage("assistant", data.response));
+		updateChatDocumentReminder();
 		messagesDiv.scrollTop = messagesDiv.scrollHeight;
 		workflowDialog.close();
 		workflowForm.reset();
@@ -752,13 +831,11 @@ newSessionBtn.addEventListener("click", createNewSession);
 attachChatDocumentButton.addEventListener("click", () => {
 	if (!attachChatDocumentButton.disabled) chatDocumentFile.click();
 });
-chatDocumentFile.addEventListener("change", () => {
-	uploadChatDocument(chatDocumentFile.files[0]);
-});
+chatDocumentFile.addEventListener("change", handleChatDocumentFileSelection);
 removeChatDocumentButton.addEventListener("click", removeChatDocument);
 
 updateChatDocumentControls();
-loadChatDocumentCapabilities();
+chatUploadCapabilitiesPromise = loadChatDocumentCapabilities();
 loadPreferences();
 loadAdminLink();
 loadSessions();

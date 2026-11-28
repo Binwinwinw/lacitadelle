@@ -815,13 +815,17 @@ aucune règle de rétention des logs n’a été définie dans ce GO.
 #### 16-MULTIFORMAT
 
 **Statut** : arbitrages A/B (#135/#136), Windows-first (#137), découpage
-C1–C4 (#138) et texte/contexte (#139) consignés. C1 et D sont livrés sous
-Windows : l’API prend en charge `.md`/`.txt` pour `user` et `.sql` pour `admin`;
-l’interface affiche les capacités authentifiées du serveur. POSIX reste `.md`
-tant que le drapeau explicite est désactivé. C0b Linux/macOS est reporté, sans
-résultat présumé; CSV/JSON attendent C0b et la clôture multiformat POSIX reste
-bloquée. `.txt`/`.sql` peuvent être livrés POSIX après validation propre sans
-attendre C0b (#139). C2–C4 restent à exécuter; le prochain GO est à choisir.
+C1–C4 (#138) et texte/contexte (#139) consignés. C1, D, D2 et D3 sont livrés
+sous Windows : l’API prend en charge `.md`/`.txt` pour `user` et `.sql` pour
+`admin`; l’interface affiche les capacités authentifiées, rappelle le document
+actif sous la dernière réponse et contrôle l’extension avant l’upload. D3
+signale `finish_reason=length`, marque le contenu partiel et réserve 2 048
+tokens aux réponses documentaires dans le budget estimé de 8 000. Le serveur
+reste l’autorité. POSIX reste `.md` tant que le drapeau explicite est désactivé.
+C0b Linux/macOS est reporté, sans résultat présumé; CSV/JSON attendent C0b et la
+clôture multiformat POSIX reste bloquée. `.txt`/`.sql` peuvent être livrés POSIX
+après validation propre sans attendre C0b (#139). C2–C4 restent à exécuter; le
+prochain GO est à choisir.
 **Priorité** : à déterminer.
 **Objectif** : le bouton « Joindre un fichier » et son attribut `accept` sont
 alimentés par un endpoint authentifié de capacités; la validation d’upload reste
@@ -845,7 +849,7 @@ futur, pas une capacité déjà disponible.
 | Extraction et classification | [`extract_markdown_document`](../tools/nodes/extract_text.py#L21) seul est appelé par le téléversement : `.md`, UTF-8 strict, 256 KiB et 200 000 caractères. [`extract_text`](../tools/nodes/extract_text.py#L58) prend aussi `.txt` et `.pdf`, mais ce helper n’est pas branché à l’upload chat; PDF importe `pypdf` à la demande. [`security_files.py`](../tools/security_files.py#L15) classe aussi des extensions PDF, bureautiques et images. | Une classification d’extension ne constitue ni une allowlist d’upload ni un extracteur. Le constat `pypdf` concerne seulement le candidat PDF hors palier; ce helper TXT/PDF, pypdf et OCR ne sont pas des prérequis de l’étape B approuvée. |
 | Workflows distincts | [`workflow_runner.py`](../tools/workflow_runner.py#L23) et `analyse_pdf`/`analyse_sql` reçoivent des chemins serveur autorisés; ce parcours admin n’est pas le téléversement du chat. | Ne pas compter les capacités AIWorkflow comme formats déjà supportés par « Joindre un fichier ». Le contenu SQL, scripts et macros ne sera pas exécuté. |
 | Stockage et suppression | La migration v11 de [`citadelle_memory.py`](../tools/citadelle_memory.py#L455) conserve texte extrait et métadonnées par propriétaire/session; l’index unique limite à un document par conversation. L’original passe par un répertoire temporaire nettoyé; le retrait supprime le contenu extrait, pas les messages. | Cardinalité maintenue à un document actif par conversation (décision #136); préciser la politique applicable aux originaux, aux contenus extraits et aux données dérivées. |
-| Contexte modèle et historique | [`handle_get_messages`](../tools/login_server.py#L2546) retourne les métadonnées du document, pas son contenu ni l’original. [`_build_document_context`](../tools/login_server.py#L2617) transmet jusqu’à 6 000 caractères, ou jusqu’à 12 passages FTS5 dans cette limite; le prompt marque le document comme donnée non fiable et interdit les appels d’outils sur sa demande. Le budget actuel est estimé à 8 000 tokens, avec jusqu’à 1 024 pour la réponse; ces estimations ne sont pas des limites multiformat validées. | Définir les sorties normalisées, les résultats partiels et leurs indications UI par format; conserver la séparation instructions/données et ne donner aucun pouvoir au document. |
+| Contexte modèle et historique | [`handle_get_messages`](../tools/login_server.py#L2546) retourne les métadonnées du document, pas son contenu ni l’original. [`_build_document_context`](../tools/login_server.py#L2617) transmet jusqu’à 6 000 caractères, ou jusqu’à 12 passages FTS5 dans cette limite; le prompt marque le document comme donnée non fiable et interdit les appels d’outils sur sa demande. D3 réserve jusqu’à 2 048 tokens à la réponse; le budget total estimé reste 8 000, sous les 24 064 tokens par slot observés dans les logs. `finish_reason=length` est signalé, sans exposer `reasoning_content`. | Définir les sorties normalisées, les résultats partiels et leurs indications UI par format; conserver la séparation instructions/données et ne donner aucun pouvoir au document. |
 
 **Décisions validées dans le GO 16-MULTIFORMAT-DOC** :
 
@@ -1044,7 +1048,7 @@ reste du texte même s’il contient des instructions valides.
 | CSV | 5 000 lignes de données, 100 colonnes, 20 000 cellules total, champ 64 KiB, candidates | Cap de lignes séparé pour CSV à une colonne; cellules plafonnent les petits champs nombreux; fichier/input et sortie restent en plus bornés. | `field_size_limit` dans worker isolé; compter lignes/cellules pendant lecture. `csv.reader` construit chaque ligne avant son contrôle de largeur; l’input cap borne la pire ligne mais pas une RSS stricte. | 413; tester chacun des seuils et une ligne maximale. Valeurs à calibrer, non approuvées. |
 | JSON | profondeur 64 et 20 000 nœuds, candidates; sortie ≤200 000 caractères | Évite récursion/objet excessif tout en laissant les structures courantes; calé sur les plafonds existants d’entrée/sortie, non mesuré. | Pré-scan lexical avant `json.loads`, puis hooks doublons/constants et cap de sérialisation. Un cap appliqué seulement après `json.loads` ne protège pas l’allocation préalable. | 413 pour complexité/taille, 400 pour syntaxe; tester 64/65 et 20 000/20 001. |
 | Pages | Non applicable au premier palier | PDF est hors allowlist; aucun compteur de pages/parsing PDF requis. | Pas de lecteur PDF ni de pypdf dans l’étape B. | Vérifier le refus d’un fichier `.pdf`; aucun test d’extraction PDF. |
-| Contexte modèle | 6 000 caractères, 12 passages, ~1 500 tokens; réponse ≤1 024, actuels | Compatibilité avec le chemin `.md`; tokenisation GGUF reste approximative. | Budget serveur actuel (8 000 tokens estimés total). Segments complets privilégiés; pas de coupe sans locator. | Refuser si question+document dépassent le budget; partial explicit si retrieval. Tests petit/grand. |
+| Contexte modèle | 6 000 caractères, 12 passages, ~1 500 tokens; réponse ≤2 048, depuis D3 | Compatibilité avec le chemin `.md`; tokenisation GGUF reste approximative. | Budget serveur total conservé à 8 000 tokens estimés; marge nominale de 16 064 tokens par rapport aux 24 064 du slot. Segments complets privilégiés; pas de coupe sans locator. | Refuser si question+document dépassent le budget; partial explicit si retrieval. Tests petit/grand. |
 | Durée du parseur structuré | 5 s murales/worker, candidate non mesurée | Le fichier ≤256 KiB et le JSON ≤20k nœuds donnent un travail borné; 5 s est un objectif à vérifier sur l’OS matériel minimum, pas une mesure acquise. | Seulement un worker terminable permet un timeout dur; dans le `HTTPServer` courant, le parseur in-process n’est pas interruptible. | Arrêter worker et retourner une erreur visible (503 proposé); test avec worker volontairement bloquant. |
 | Mémoire | Pas de seuil RSS portable proposé | Input/structures plafonnés ne donnent pas une borne mémoire exacte; Python amplifie objets/strings. | Aucune limite RSS cross-platform dans l’architecture/std-lib étudiée; mesurer le worker et décider éventuelle limite OS-spécifique. | Bloquant si une limite mémoire dure est exigée; ne pas annoncer un quota absent. |
 | Simultanéité | 1 requête servie à la fois actuellement; rate-limit chat 30 POST/min/IP partagé | `HTTPServer` sérialise les handlers et un parsing long bloque les autres requêtes. | Préserver le rate-limit; si serveurs threadés/worker pool futurs, ajouter un sémaphore/queue bornée (pas existant). | Pas de test de charge dans ce GO; futur test de concurrence et absence d’état partagé. |
@@ -1479,14 +1483,15 @@ des traitements partiels. C1 a validé l’API texte `.md`/`.txt`/`.sql` sous
 Windows; le support POSIX reste à vérifier et CSV/JSON restent bloqués par C0b.
 La suite C0A du prototype reste distincte de l’intégration chat.
 
-**Tests existants** : 27 cas dans
+**Tests existants** : 29 cas dans
 [test_chat_documents.py](../tests/test_chat_documents.py) couvrent migration,
 UTF-8/BOM/NUL, limites, classification, capacités par rôle/plateforme,
 upload `.md`/`.txt`/`.sql`, refus d’un format non listé, rendu HTML servi,
 authentification, CSRF, isolation, refus d’un second document, retrait, suivi
-après rechargement, nettoyage temporaire et contrôles HTML.
+après rechargement, rappel du document actif, prévalidation de l’extension,
+nettoyage temporaire et contrôles HTML.
 
-**Prochaine action** : le Décideur choisit le GO suivant après D.
+**Prochaine action** : le Décideur choisit le GO suivant après D3.
 C0b Linux/macOS reste reporté (#137), sans résultat présumé; CSV/JSON et la
 clôture multiformat POSIX restent bloqués par C0b. `.txt`/`.sql` peuvent être
 livrés POSIX après leur validation propre sans attendre C0b (#139). C1/C2
@@ -1502,14 +1507,15 @@ livraison textuelle `.txt`/`.sql` n'en dépend pas (#139).
   #135 et #136; Windows-first et arbitrages C1–C4 consignés par #137/#138;
   texte POSIX et contexte arbitrés par #139 le 2026-11-27.
 - **Étape C** : C1 livré sous Windows via l’API; C2–C4 restent à réaliser par
-  GO distincts. D (bouton et capacités) est livré; E reste à faire.
+  GO distincts. D (bouton et capacités) et D2 (rappel et contrôle à la sélection)
+  sont livrés; E reste à faire.
 - **Capacité actuelle** : Windows `user` reçoit `.md`/`.txt`; Windows `admin`
   reçoit aussi `.sql`. Linux/macOS ne reçoivent que `.md` tant que le drapeau
   explicite reste désactivé.
 - **Périmètre futur approuvé** : `.md`, `.txt`, `.csv`, `.json`, `.sql`;
   CSV/JSON structurés, Markdown/TXT/SQL textuels, aucun contenu exécuté.
 - **Version cible** : à déterminer.
-- **Prochaine action** : prochain GO à choisir par le Décideur.
+- **Prochaine action** : prochain GO à choisir par le Décideur après D3.
 - **Contexte (Option C, décision #139)** : jusqu’à ≈6 000 tokens, fichier entier;
   au-delà, fiche ≈1 000 tokens et segments selon la question. CSV : 3–10 lignes
   par segment avec en-tête; JSON : élément de premier niveau avec JSON Pointer,

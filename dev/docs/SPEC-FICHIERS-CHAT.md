@@ -1,10 +1,14 @@
 # Spécification fonctionnelle — fichiers dans les conversations
 
 **Statut** : Premier incrément implémenté (GO 25); C1 ajoute `.txt`/`.sql`
-comme texte à l’API Windows et D affiche les capacités du serveur. Windows
-`user` reçoit `.md`/`.txt`, `admin` aussi `.sql`; POSIX reste `.md` tant que
-le drapeau explicite est désactivé. CSV/JSON et POSIX ne sont pas annoncés.
-Le prochain GO est à choisir.
+comme texte à l’API Windows, D affiche les capacités du serveur et D2 rappelle
+le document actif et contrôle le format sélectionné avant l’upload. D3 signale
+les sorties `length`, affiche un message explicite si le modèle n’a produit
+aucun contenu et marque les réponses partielles. Le plafond documentaire est
+de 2 048 tokens dans un budget total estimé de 8 000. Windows `user` reçoit
+`.md`/`.txt`, `admin` aussi `.sql`; POSIX reste `.md` tant que le drapeau
+explicite est désactivé. Le serveur reste l’autorité. CSV/JSON et POSIX ne sont
+pas annoncés. Le prochain GO est à choisir.
 
 **Commit de référence** : `83305fe` (HEAD observé au préflight GO 25).
 
@@ -222,15 +226,24 @@ remplacement implicite n’a lieu.
   ne choisit ni n’appelle d’outil.
 - **Budget** : pour une conversation avec document, instructions, historique,
   question et document partagent un budget estimé de 8 000 tokens, dont jusqu’à
-  1 024 réservés à la réponse. L’historique est réduit pour respecter cette
-  estimation. Sans document, le chemin de conversation antérieur est conservé.
+  2 048 réservés à la réponse depuis D3. Avec le document maximal (≈1 500
+  tokens), il reste jusqu’à 4 452 tokens pour système, question et historique;
+  la slot locale observée à 24 064 tokens garde une marge nominale de 16 064.
+  L’historique est réduit pour respecter l’estimation. Sans document, le
+  chemin de conversation antérieur est conservé.
+- **Fin de génération** : `finish_reason=length` sans contenu donne un message
+  explicite; avec contenu partiel, le flux et l’historique portent une marque de
+  troncature. `reasoning_content` n’est pas affiché.
 - **Retrait et reprise** : `DELETE /api/chat/document/{id}` retire le contenu
   documentaire sans supprimer les messages. L’API de messages retourne les
   métadonnées nécessaires pour retrouver le document après rechargement.
 - **Interface** : les contrôles d’ajout, nom, indication d’extraits et retrait
   sont dans [chat.html](../tools/web/chat.html),
   [chat.js](../tools/web/chat.js) et [style.css](../tools/web/style.css). Le
-  contenu du fichier n’est pas exposé par une route statique.
+  contenu du fichier n’est pas exposé par une route statique. D2 ajoute un
+  rappel unique sous la dernière réponse assistant, avec un bouton accessible
+  de retrait; le nom est affiché par `textContent`. La sélection est vérifiée
+  contre les capacités serveur avant l’upload, sans remplacer la validation API.
 - **Périmètre préservé** : AIWorkflow, ses chemins autorisés et la whitelist
   des modèles ne changent pas.
 
@@ -241,7 +254,7 @@ remplacement implicite n’a lieu.
 | Taille du fichier | 256 KiB | Limite sur les octets du fichier; le corps multipart autorise 16 KiB supplémentaires pour ses en-têtes et délimiteurs. |
 | Encodage et texte conservé | UTF-8 strict; 200 000 caractères | Limite sur les caractères décodés, distincte de la taille reçue en octets. |
 | Document transmis au modèle | 1 500 tokens estimés, environ 6 000 caractères | Document court entier; pour un document plus long, jusqu’à 12 passages FTS5 de 500 caractères maximum, limités à 6 000 caractères au total. |
-| Budget d’entrée et de réponse | 8 000 tokens estimés au total, dont jusqu’à 1 024 tokens de réponse | Environ 6 976 tokens restants pour instructions, historique, question et document, évalués avec l’approximation d’environ 4 caractères par token. |
+| Budget d’entrée et de réponse | 8 000 tokens estimés au total, dont jusqu’à 2 048 tokens de réponse depuis D3 | Environ 5 952 tokens pour instructions, historique, question et document, évalués avec l’approximation d’environ 4 caractères par token. |
 | Stockage | Un document actif par conversation; 256 KiB maximum de texte UTF-8 | Aucun quota cumulé par compte n’est défini; le volume total dépend du nombre de conversations. |
 
 Le calcul caractères/tokens est une approximation, pas une mesure du tokenizer.
@@ -282,7 +295,8 @@ consignés dans la [décision #129](../../.memory/decisions.md#L2941).
 
 ## 14. Proposition de contrat multiformat — C1 partiellement implémenté
 
-**Statut** : C1 (API texte) et D (bouton/capacités) sont livrés sous Windows;
+**Statut** : C1 (API texte), D (bouton/capacités), D2 (rappel/prévalidation)
+et D3 (budget/fin de génération) sont livrés sous Windows;
 le C2/C3/C4 structuré reste à réaliser. Le cadrage B a été arbitré par la
 [décision #136](../../.memory/decisions.md#2026-11-25-arbitrage-des-conditions-techniques-multiformat),
 les capacités serveur n’annoncent que les extensions permises par rôle et
@@ -305,10 +319,10 @@ disponible.
 | Format | Lecture proposée | Validation et résultat |
 |---|---|---|
 | `.md` | Conserver le lecteur UTF-8 et le texte du contrat courant. | Garder les limites, la classification, l’attachement et la récupération actuels. |
-| `.txt` | Lire du texte UTF-8 brut, sans interprétation. | C1 : API Windows livrée avec les limites et validations du lecteur `.md`; UI et validation POSIX restent à faire. |
+| `.txt` | Lire du texte UTF-8 brut, sans interprétation. | C1 : API Windows livrée avec les limites et validations du lecteur `.md`; D/D2 reflètent les capacités annoncées. Validation POSIX à faire. |
 | `.csv` | Lire enregistrements et cellules avec leurs en-têtes et positions. Aucune conversion numérique ni formule exécutée. | Première ligne logique non vide comme en-tête; virgule, point-virgule et tabulation candidats. Une ambiguïté est refusée; mode sans en-tête hors premier palier. Valeurs conservées comme chaînes. |
 | `.json` | Lire objets, listes, clés, valeurs et racine structurée; localiser chaque fragment par JSON Pointer. | JSON strict, pas de `eval`; acceptation en implémentation conditionnée aux tests adverses du pré-scan avant `json.loads`. |
-| `.sql` | Lire le fichier comme texte source seulement. | C1 : API Windows livrée, aucun parsing SQL, accès DB ni exécution; réservé aux administrateurs selon #136. UI et validation POSIX restent à faire. |
+| `.sql` | Lire le fichier comme texte source seulement. | C1 : API Windows livrée, aucun parsing SQL, accès DB ni exécution; réservé aux administrateurs selon #136. D/D2 l’affichent et le prévalident seulement si le serveur l’annonce. Validation POSIX à faire. |
 
 ### Codes HTTP : comportement actuel et proposition
 

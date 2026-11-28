@@ -87,12 +87,15 @@ décisions et objectifs du projet.
 - **État** : arbitrages fonctionnels A et techniques B terminés et consignés
   le 2026-11-25 dans les décisions #135 et #136; décisions #137–#139 du
   2026-11-27 : poursuite Windows-first, arbitrage C1–C4 et stratégie de
-  contexte. C1 et D sont livrés sous Windows : l’API et l’interface utilisent
-  les capacités authentifiées par rôle; `user` reçoit `.md`/`.txt`, `admin`
-  aussi `.sql`. Linux/macOS ne reçoivent que `.md` tant que le drapeau explicite
-  est désactivé. C0b Linux/macOS est reporté, sans résultat présumé; CSV/JSON
-  restent bloqués par C0b. C2–C4 restent à réaliser; le prochain GO est à
-  choisir par le Décideur.
+  contexte. C1, D, D2 et D3 sont livrés sous Windows : l’API et l’interface
+  utilisent les capacités authentifiées par rôle; `user` reçoit `.md`/`.txt`,
+  `admin` aussi `.sql`. D2 rappelle le document actif et refuse localement une
+  extension non annoncée avant l’upload; D3 signale les réponses limitées et
+  augmente le budget documentaire à 2 048 tokens. Le budget total estimé reste
+  à 8 000, sous les 24 064 tokens par slot; le serveur garde la validation
+  finale. Linux/macOS ne reçoivent que `.md` tant que le drapeau explicite est
+  désactivé. C0b Linux/macOS est reporté, sans résultat présumé; CSV/JSON restent
+  bloqués par C0b. C2–C4 restent à réaliser; le prochain GO est à choisir.
 - **Description** : réaliser ultérieurement l’allowlist approuvée `.md`, `.txt`,
   `.csv`, `.json`, `.sql`; cela ne décrit pas la disponibilité actuelle.
 - **Faits clés** : l’API chat accepte maintenant `.md`, `.txt` et `.sql` comme
@@ -106,7 +109,8 @@ décisions et objectifs du projet.
   (décision #137), sans prétendre valider ces plateformes. Selon #139, `.txt`
   et `.sql` peuvent être livrés sur Linux/macOS après leur vérification propre,
   sans attendre C0b; CSV/JSON restent bloqués sur chaque plateforme jusqu'à
-  validation de son C0b. C1 est terminé côté API Windows; le GO suivant est D.
+  validation de son C0b. C1, D, D2 et D3 sont livrés sous Windows; le prochain
+  GO est à choisir.
   C2/C3/C4 peuvent être développés sous Windows, preuves multiplateformes avant
   livraison. Les README n'annoncent aucun format non vérifié. Les décisions
   #138/#139 tranchent architecture, deadline totale, candidats CSV, validation
@@ -120,7 +124,7 @@ décisions et objectifs du projet.
   [décision #136](../../.memory/decisions.md#2026-11-25-arbitrage-des-conditions-techniques-multiformat) et les
   [invariants #134](../../.memory/decisions.md#2026-11-24-cadrage-documentaire-du-chantier-16-multiformat) et la
   [spécification du premier incrément](./SPEC-FICHIERS-CHAT.md).
-- **Prochaine action** : D est livré; le prochain GO est à choisir.
+- **Prochaine action** : D, D2 et D3 sont livrés; le prochain GO est à choisir.
   C0b reste le verrou pour activer CSV/JSON et clore le multiformat POSIX;
   il ne bloque pas la livraison de `.txt`/`.sql` après vérification propre
   (#139).
@@ -139,6 +143,16 @@ décisions et objectifs du projet.
   et `admin` voit aussi `.sql`; POSIX reste `.md` avec le drapeau désactivé.
   Aucun README n’annonce de format non vérifié. L’indication N/M des segments
   partiels reste liée au futur parcours C2/C4.
+- **D2 — rappel du document (livré)** : une bulle sous la dernière réponse
+  rappelle le nom du document actif et appelle le retrait existant. Elle est
+  unique, suit les réponses et réapparaît au rechargement. Le contrôle à la
+  sélection compare le suffixe aux capacités annoncées; le serveur reste
+  l’autorité. Aucun changement d’API, de schéma, de format ou de dépendance.
+- **D3 — réponse documentaire (livré)** : le serveur traite `finish_reason`,
+  affiche un message explicite si le budget est épuisé avant le premier token
+  et marque les sorties partielles. Le plafond de réponse est de 2 048 tokens;
+  le budget total estimé reste 8 000 tokens, sous les 24 064 observés par slot.
+  Le raisonnement privé du modèle reste ignoré.
 - **Livraison minimale recommandée** : `.md`/`.txt` sont visibles sous Windows;
   `.sql` reste admin-only. `.txt`/`.sql` POSIX attendent leur vérification propre
   sans attendre C0b (#139). CSV/JSON attendent le worker C3, le durcissement C4
