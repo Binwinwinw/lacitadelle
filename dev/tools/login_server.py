@@ -34,6 +34,7 @@ import urllib.request
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
@@ -110,8 +111,21 @@ LLAMAFILE_PROXY_TIMEOUT = 60
 TOOLS_BUNDLE_DIR = get_bundle_dir() / "dev" / "tools"
 WEB_DIR = TOOLS_BUNDLE_DIR / "web"
 PROMPT_FILE = TOOLS_BUNDLE_DIR / "prompts" / "system.txt"
+MODEL_PROFILE_CONFIG_PATH = TOOLS_BUNDLE_DIR / "llamafile_config.json"
 ORNITH_MODEL_FILENAME = "Ornith-1.5-9B-Q4_K_M.gguf"
 MAX_CONTEXT_TOKENS = 8000  # 1 token ≈ 4 caractères
+DEFAULT_CHAT_RESPONSE_TOKENS = 2_048
+
+
+@dataclass(frozen=True)
+class ChatModelProfile:
+    context_budget_tokens: int = MAX_CONTEXT_TOKENS
+    max_response_tokens: int = DEFAULT_CHAT_RESPONSE_TOKENS
+    thinking_toggle: bool = False
+
+
+DEFAULT_CHAT_MODEL_PROFILE = ChatModelProfile()
+
 FALLBACK_SYSTEM_PROMPT = (
     "Tu es Nexxus, l'assistant IA de La Citadelle. "
     "Réponds en français de façon claire et concise. "
@@ -129,7 +143,6 @@ POSIX_CHAT_TEXT_UPLOADS_ENABLED = False
 MAX_DOCUMENT_CONTEXT_TOKENS = 1_500
 MAX_DOCUMENT_CONTEXT_CHARS = MAX_DOCUMENT_CONTEXT_TOKENS * 4
 MAX_DOCUMENT_PASSAGES = 12
-MAX_CHAT_RESPONSE_TOKENS = 2_048
 CHAT_RESPONSE_TRUNCATION_MARKER = (
     "\n\n[Réponse tronquée : limite de génération atteinte.]"
 )
@@ -363,6 +376,53 @@ def extract_model_name() -> str:
             raise
         recommended_model = None
     return Path(recommended_model or DEFAULT_MODEL_PATH).name
+
+
+def _get_chat_model_profile(model_name: str) -> ChatModelProfile:
+    try:
+        with MODEL_PROFILE_CONFIG_PATH.open("r", encoding="utf-8") as config_file:
+            config = json.load(config_file)
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Impossible de lire la configuration des profils modèle") from exc
+    if not isinstance(config, dict):
+        raise ValueError("La configuration des profils modèle doit être un objet")
+
+    profiles = config.get("model_profiles", {})
+    if not isinstance(profiles, dict):
+        raise ValueError("model_profiles doit être un objet")
+    profile_data = profiles.get(model_name)
+    if profile_data is None:
+        return DEFAULT_CHAT_MODEL_PROFILE
+    if not isinstance(profile_data, dict):
+        raise ValueError(f"Le profil du modèle {model_name} doit être un objet")
+
+    context_budget = profile_data.get("context_budget_tokens")
+    max_response = profile_data.get("max_response_tokens")
+    thinking_toggle = profile_data.get("thinking_toggle")
+    if (
+        not isinstance(context_budget, int)
+        or isinstance(context_budget, bool)
+        or context_budget <= 0
+    ):
+        raise ValueError(
+            f"context_budget_tokens invalide pour le modèle {model_name}"
+        )
+    if (
+        not isinstance(max_response, int)
+        or isinstance(max_response, bool)
+        or max_response <= 0
+    ):
+        raise ValueError(
+            f"max_response_tokens invalide pour le modèle {model_name}"
+        )
+    if not isinstance(thinking_toggle, bool):
+        raise ValueError(f"thinking_toggle invalide pour le modèle {model_name}")
+
+    return ChatModelProfile(
+        context_budget_tokens=context_budget,
+        max_response_tokens=max_response,
+        thinking_toggle=thinking_toggle,
+    )
 
 
 def load_system_prompt(
@@ -2738,6 +2798,18 @@ def _build_document_user_content(
     )
 
 
+def _get_document_chat_history_budget(
+    profile: ChatModelProfile,
+    fixed_tokens: int,
+) -> int | None:
+    history_budget = (
+        profile.context_budget_tokens
+        - profile.max_response_tokens
+        - fixed_tokens
+    )
+    return history_budget if history_budget >= 0 else None
+
+
 def _finalize_llamafile_content(
     content: str,
     finish_reason: str | None,
@@ -2762,6 +2834,7 @@ def call_llamafile(
     stream: bool = False,
     on_chunk: Callable[[str], None] | None = None,
     max_tokens: int | None = None,
+    chat_template_kwargs: dict[str, bool] | None = None,
 ) -> str:
     """POST vers llamafile et retourne le contenu assistant.
 
@@ -2784,6 +2857,8 @@ def call_llamafile(
         }
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
+        if chat_template_kwargs is not None:
+            payload["chat_template_kwargs"] = chat_template_kwargs
         data = json.dumps(payload).encode("utf-8")
         request = urllib.request.Request(
             LLAMAFILE_URL,
@@ -3034,6 +3109,22 @@ def handle_post_message(
                 HTTPStatus.FORBIDDEN,
             )
             return
+    model_profile = DEFAULT_CHAT_MODEL_PROFILE
+    if document is not None:
+        try:
+            model_profile = _get_chat_model_profile(model_name)
+        except ValueError as exc:
+            sys.stderr.write(
+                "[chat] model profile configuration could not be read "
+                f"({type(exc).__name__})\n"
+            )
+            error_response(
+                handler,
+                "Impossible de lire la configuration du profil modèle.",
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+            )
+            return
+
     model_content = content
     history_budget = MAX_CONTEXT_TOKENS
     if document is not None:
@@ -3070,12 +3161,11 @@ def handle_post_message(
             count_tokens(system_prompt, model_name)
             + count_tokens(model_content, model_name)
         )
-        history_budget = (
-            MAX_CONTEXT_TOKENS
-            - MAX_CHAT_RESPONSE_TOKENS
-            - fixed_tokens
+        history_budget = _get_document_chat_history_budget(
+            model_profile,
+            fixed_tokens,
         )
-        if history_budget < 0:
+        if history_budget is None:
             error_response(
                 handler,
                 "La question et le document dépassent le budget de contexte.",
@@ -3095,6 +3185,16 @@ def handle_post_message(
         for message in history
     )
     messages.append({"role": "user", "content": model_content})
+
+    document_generation_options: dict[str, Any] = {}
+    if document is not None:
+        document_generation_options["max_tokens"] = (
+            model_profile.max_response_tokens
+        )
+        if model_profile.thinking_toggle:
+            document_generation_options["chat_template_kwargs"] = {
+                "enable_thinking": False
+            }
 
     if stream:
         try:
@@ -3143,7 +3243,7 @@ def handle_post_message(
                         handler,
                         {"delta": chunk},
                     ),
-                    max_tokens=MAX_CHAT_RESPONSE_TOKENS,
+                    **document_generation_options,
                 )
         except LoginError as exc:
             _send_sse_event(handler, {"error": str(exc)})
@@ -3180,7 +3280,7 @@ def handle_post_message(
                 messages,
                 user_id,
                 session_id,
-                max_tokens=MAX_CHAT_RESPONSE_TOKENS,
+                **document_generation_options,
             )
     except LoginError as exc:
         error_response(

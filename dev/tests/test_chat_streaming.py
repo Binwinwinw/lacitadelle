@@ -74,6 +74,34 @@ def _call_json(response_data):
     return result, urlopen
 
 
+def test_call_llamafile_sends_chat_template_kwargs():
+    response = io.BytesIO(
+        json.dumps({
+            "choices": [{
+                "message": {"content": "Bonjour"},
+                "finish_reason": "stop",
+            }],
+        }).encode("utf-8")
+    )
+    with (
+        patch.object(
+            login_server.urllib.request,
+            "urlopen",
+            return_value=response,
+        ) as urlopen,
+        patch.object(login_server, "record_inference"),
+    ):
+        login_server.call_llamafile(
+            [{"role": "user", "content": "Salut"}],
+            user_id=1,
+            session_id=None,
+            chat_template_kwargs={"enable_thinking": False},
+        )
+
+    payload = json.loads(urlopen.call_args.args[0].data)
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+
+
 def test_stream_relays_content_only_and_ignores_reasoning():
     chunks = []
     events = [

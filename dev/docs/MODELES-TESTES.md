@@ -88,10 +88,12 @@ Note : 1/5 (KO) à 5/5 (parfait).
 | Code | 4/5 | Fonctionnel, bug mineur (bouton C absent) |
 | **Global** | **4.4/5** | Meilleur des 5 modèles testés avant Qwen3.5-9B |
 
-**Note toggle** : ❌ **Toggle non supporté**. Le GGUF ignore
+**Note toggle (Qwen3-4B-Thinking uniquement)** : ❌ **Toggle non supporté**. Le GGUF ignore
 `chat_template_kwargs: {enable_thinking: false}`. Le mode thinking
 est **obligatoire** (temps de réponse +5-10s). Pour désactiver,
 utiliser `Qwen3-4B-Q4_K_M.gguf` (vanilla, sans thinking).
+Ce résultat est propre à ce GGUF; la décision #140 configure la capacité
+mesurée séparément pour Ornith.
 
 **Benchmark** :
 - Thinking ON : 4.52s, 190 reasoning tokens, 72 content tokens
@@ -291,8 +293,9 @@ visible. Les valeurs ci-dessous sont des heuristiques à valider :
 | **Qwen3-4B-Thinking** | 2048 | 4096 | Budget de départ estimé pour le reasoning |
 | **Qwen3-8B** | 1024 | 2048 | Génère du reasoning |
 | **Qwen3.5-9B** | à mesurer | à mesurer | Non mesuré |
+| **Ornith-1.5-9B** | à mesurer | 4096 en chat documentaire | 12/12 `stop` avec thinking désactivé; profil provisoire #140 |
 
-**Bug observé** : avec `max_tokens: 512`, la question longue a produit
+**Bug observé sur Qwen3-4B-Thinking** : avec `max_tokens: 512`, la question longue a produit
 `content_tokens: 0` après consommation du budget en reasoning. Le
 benchmark comptait des chunks SSE, pas les tokens du tokenizer; ces
 compteurs ne constituent donc pas une mesure exacte des tokens générés.

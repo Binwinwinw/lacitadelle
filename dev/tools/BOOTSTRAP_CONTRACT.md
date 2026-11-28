@@ -23,6 +23,16 @@ Objet JSON avec les clés obligatoires : `version` (str non vide), `assets`
 `release_date`, `source` et `verified_on` sont des métadonnées informatives :
 le bootstrap ne valide pas leur type ni leur format.
 
+### Profils de génération (`model_profiles`, facultatif)
+
+Le proxy de chat lit cette clé; le bootstrap ne l'utilise pas. Elle associe
+un nom de fichier GGUF à `context_budget_tokens`, `max_response_tokens` et
+`thinking_toggle` (booléen strict). `thinking_toggle: true` indique que le
+modèle accepte `chat_template_kwargs.enable_thinking`; les conversations avec
+document lui transmettent `false`. Un modèle absent de la map garde les
+valeurs rétrocompatibles du proxy : 8 000 tokens de contexte, 2 048 tokens de
+réponse et aucun paramètre de template.
+
 ### Chaque asset (clé du dict `assets`)
 
 La clé est un identifiant logique (ex. `runtime-universal`). Champs obligatoires :

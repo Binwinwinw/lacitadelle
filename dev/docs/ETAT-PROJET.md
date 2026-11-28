@@ -40,17 +40,21 @@ GO, et ne sont pas comparables aux notes sur cinq critères de
 
 ## Tests et décisions
 
-- **Dernière suite complète enregistrée** : `418 passed in 108.58s` au GO
-  16-CHAT-TRUNCATION du 2026-11-28. D2 avait enregistré `411 passed in 141.68s`;
-  D `409 passed in 112.56s`; C1 `402 passed in 113.83s`.
-- **Décisions datées** : 139 entrées, comptées dans
-  [.memory/decisions.md](../../.memory/decisions.md) le 2026-11-27. Le comptage
+- **Dernière suite complète enregistrée** : `424 passed in 97.98s` au GO
+  DEV-MODEL-PROFILE du 2026-11-28. D3 avait enregistré `418 passed in 108.58s`;
+  D2 `411 passed in 141.68s`; D `409 passed in 112.56s`.
+- **Décisions datées** : 140 entrées, comptées dans
+  [.memory/decisions.md](../../.memory/decisions.md) le 2026-11-28. Le comptage
   est calculé sur les titres `## [AAAA-MM-JJ]`; les décisions #134 et #135
   cadrent les invariants et l’arbitrage fonctionnel; #136 arbitre les
   conditions techniques, #137 autorise la poursuite Windows-first, #138
-  arbitre les lots C1–C4 et #139 tranche les formats texte POSIX et l’option C
-  de contexte.
-- **Décision modèle la plus récente** : Ornith recommandé s'il est local et
+  arbitre les lots C1–C4, #139 tranche les formats texte POSIX et l’option C
+  de contexte, et #140 définit les profils de génération par modèle.
+- **Profil de génération** : Ornith utilise 16 000 tokens de contexte,
+  4 096 tokens de réponse et désactive la réflexion en chat documentaire.
+  Les modèles sans profil conservent le budget et le plafond historiques.
+  Configuration dans `dev/tools/llamafile_config.json`.
+- **Décision modèle précédente** : Ornith recommandé s'il est local et
   whitelisté; Qwen3-4B reste le modèle intégré de fallback; Qwen3.5 reste local;
   Granite est retiré de la whitelist ([decisions.md](../../.memory/decisions.md#L2882)).
 

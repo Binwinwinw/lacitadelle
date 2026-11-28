@@ -4,7 +4,7 @@ Ce document résume les évolutions du produit et de sa distribution.
 
 ## [2026-11-28] GO 16-CHAT-TRUNCATION — traitement des réponses coupées
 
-**Commit** : aucun; le GO n’autorise aucun commit.
+**Commit** : `ab9446d`.
 **Fichiers modifiés** : `AGENTS.md`, `TODO.md`, `dev/docs/BACKLOG.md`,
 `dev/docs/CARTE-DEPOT.md`, `dev/docs/ETAT-PROJET.md`,
 `dev/docs/JOURNALDESMODIFS.md`, `dev/docs/JOURNALDEBORD.md`,
@@ -21,7 +21,7 @@ Prochaine étape : GO distinct à choisir par le Décideur.
 
 ## [2026-11-28] GO 16-MULTIFORMAT-D2 — rappel du fichier actif
 
-**Commit** : aucun; le GO n’autorise aucun commit.
+**Commit** : `ab9446d`.
 **Fichiers modifiés** : `AGENTS.md`, `TODO.md`, `dev/docs/BACKLOG.md`,
 `dev/docs/CARTE-DEPOT.md`, `dev/docs/ETAT-PROJET.md`,
 `dev/docs/JOURNALDESMODIFS.md`, `dev/docs/JOURNALDEBORD.md`,

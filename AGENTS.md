@@ -13,11 +13,11 @@ V3.1 fonctionnelle localement. La distribution source-only prend en charge
 Windows, Linux et macOS via `install.py`/`lancer.py` et les wrappers natifs.
 Un build PyInstaller Windows autonome est disponible; il télécharge runtime et
 GGUF au premier lancement et conserve les données sous `%APPDATA%\LaCitadelle\`.
-La suite compte 418 tests permanents et `.memory/decisions.md` 139 décisions.
+La suite compte 424 tests permanents et `.memory/decisions.md` 140 décisions.
 V3.0/V3.1 désignent les versions du périmètre d'authentification.
 
-<!-- Décisions comptées le 2026-11-27; 418 tests = suite complète D3 du
-2026-11-28; D2 avait 411 tests. Sources :
+<!-- Décisions comptées le 2026-11-28; 424 tests = suite complète
+DEV-MODEL-PROFILE du 2026-11-28; D3 avait 418 tests. Sources :
 .memory/decisions.md + dernier pytest -q. -->
 
 ## Références projet
@@ -53,7 +53,7 @@ Pour comprendre le projet et savoir quoi faire, lire dans cet ordre :
 3. **AGENTS.md** : comprendre les règles de collaboration (10 règles structurelles).
 4. **dev/docs/ROADMAP.md** : comprendre l'histoire du projet par phase (V1 → Phase 15).
 5. **dev/docs/BACKLOG.md** : comprendre les tâches futures validées (B-1, B-2).
-6. **.memory/decisions.md** : comprendre les décisions actées (139 décisions datées).
+6. **.memory/decisions.md** : comprendre les décisions actées (140 décisions datées).
 7. **dev/docs/JOURNALDEBORD.md / dev/docs/JOURNALDESMODIFS.md** : consulter la chronologie des sessions et la synthèse par commit.
 8. **TODO.md** : consulter la liste partagée des actions encore à mener.
 9. **CHANGELOG.md** : suivre ses pointeurs vers les documents d'historique.

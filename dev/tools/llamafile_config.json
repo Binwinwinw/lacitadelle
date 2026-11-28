@@ -29,5 +29,12 @@
       "required": true,
       "purpose": "Modèle Qwen3-4B Q4_K_M pour le mode external."
     }
+  },
+  "model_profiles": {
+    "Ornith-1.5-9B-Q4_K_M.gguf": {
+      "context_budget_tokens": 16000,
+      "max_response_tokens": 4096,
+      "thinking_toggle": true
+    }
   }
 }

@@ -3282,3 +3282,35 @@ L'étape D affiche l'indication d'analyse partielle. Il reste à vérifier en
 C2 que l'index FTS5 existant convient à ces segments. Les valeurs chiffrées
 ne sont pas verrouillées avant mesure. Aucun format n'est annoncé avant sa
 vérification.
+
+## [2026-11-28] Profils de génération par modèle (décision #140)
+
+**Contexte** : le 2026-11-28, 36 appels ont été mesurés sur
+Ornith-1.5-9B-Q4_K_M, build `b1789468725-0177dcc73`. Avec la réflexion par
+défaut, 6/12 complétions dépassent 2 048 tokens, la durée atteint 203 s et
+deux appels terminent à 8 192 tokens avec `finish_reason=length`. Avec la
+réflexion désactivée, les 12/12 appels terminent par `stop` et le contenu
+atteint 3 091 tokens. `reasoning_effort` est ignoré par ce template. La
+décision du 2026-11-13 « pas de toggle UI », fondée sur un modèle qui
+ignorait ce réglage, ne vaut donc pas pour tous les modèles.
+
+**Décision(s)** :
+1. Définir les profils dans `model_profiles` de
+   `dev/tools/llamafile_config.json`, indexés par nom de fichier GGUF. Garder
+   l'allowlist `allowed_models` sous forme de chemins, sans la remplacer.
+2. Le profil Ornith est `context_budget_tokens=16000`,
+   `max_response_tokens=4096` et `thinking_toggle=true`. En conversation avec
+   document, transmettre `chat_template_kwargs={"enable_thinking": false}`
+   seulement pour un profil qui déclare cette capacité.
+3. Les modèles sans profil conservent les valeurs historiques : budget de
+   contexte de 8 000 tokens et plafond de réponse de 2 048 tokens, sans
+   `chat_template_kwargs`. Les profils qui ne prennent pas en charge le
+   réglage de réflexion n'en reçoivent pas non plus.
+4. Calculer l'historique comme budget de contexte moins plafond de réponse et
+   tokens fixes; refuser la requête si le résultat est négatif.
+5. Ne pas utiliser `reasoning_effort` ni modifier le runtime llamafile.
+
+**Conséquences** : le verdict du 2026-11-13 est remplacé par une capacité
+configurée et mesurée par modèle; les conversations sans document gardent leur
+comportement. Le budget Ornith est provisoire et pourra être révisé avec de
+nouvelles mesures. 140 décisions.

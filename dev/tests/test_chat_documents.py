@@ -107,6 +107,49 @@ def _new_session(user_id: int, db_path: Path) -> int:
     return citadelle_memory.create_session_for_user(user_id, db_path=db_path)
 
 
+def test_ornith_chat_profile_is_loaded_from_configuration():
+    profile = login_server._get_chat_model_profile(
+        "Ornith-1.5-9B-Q4_K_M.gguf"
+    )
+
+    assert profile.context_budget_tokens == 16_000
+    assert profile.max_response_tokens == 4_096
+    assert profile.thinking_toggle is True
+
+
+def test_model_without_profile_uses_legacy_chat_defaults(
+    tmp_path,
+    monkeypatch,
+):
+    profile_config = tmp_path / "llamafile_config.json"
+    profile_config.write_text(
+        json.dumps({"version": "0.10.6", "assets": {}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+
+    profile = login_server._get_chat_model_profile("unconfigured.gguf")
+
+    assert profile.context_budget_tokens == 8_000
+    assert profile.max_response_tokens == 2_048
+    assert profile.thinking_toggle is False
+
+
+def test_document_chat_history_budget_subtracts_fixed_and_response_tokens():
+    profile = login_server._get_chat_model_profile(
+        "Ornith-1.5-9B-Q4_K_M.gguf"
+    )
+
+    assert login_server._get_document_chat_history_budget(
+        profile,
+        fixed_tokens=3_500,
+    ) == 8_404
+    assert login_server._get_document_chat_history_budget(
+        profile,
+        fixed_tokens=12_000,
+    ) is None
+
+
 def test_v11_migration_is_idempotent_and_preserves_existing_messages(tmp_path):
     db_path = tmp_path / "chat-documents.db"
     citadelle_memory.migrate_to_v3(db_path)
@@ -252,11 +295,18 @@ def test_upload_followup_and_reload_reuse_the_conversation_document():
             document = _json_response(response)
         assert document["status"] == "attached"
 
-        with patch.object(
-            login_server,
-            "call_llamafile",
-            return_value="Réponse modèle",
-        ) as call_model:
+        with (
+            patch.object(
+                login_server,
+                "extract_model_name",
+                return_value="Ornith-1.5-9B-Q4_K_M.gguf",
+            ),
+            patch.object(
+                login_server,
+                "call_llamafile",
+                return_value="Réponse modèle",
+            ) as call_model,
+        ):
             with api_post(
                 opener,
                 base_url,
@@ -267,7 +317,10 @@ def test_upload_followup_and_reload_reuse_the_conversation_document():
                 assert response.code == 201
             first_prompt = call_model.call_args_list[0][0][0][-1]["content"]
             assert private_text in first_prompt
-            assert call_model.call_args_list[0][1]["max_tokens"] == 2048
+            assert call_model.call_args_list[0][1]["max_tokens"] == 4_096
+            assert call_model.call_args_list[0][1]["chat_template_kwargs"] == {
+                "enable_thinking": False
+            }
 
             with open_no_redirect(
                 opener,
@@ -794,6 +847,8 @@ def test_removing_document_keeps_history_and_prevents_later_injection():
                 assert response.code == 201
             first_prompt = call_model.call_args_list[0][0][0][-1]["content"]
             assert private_text in first_prompt
+            assert call_model.call_args_list[0][1]["max_tokens"] == 2_048
+            assert "chat_template_kwargs" not in call_model.call_args_list[0][1]
 
             with _delete_document(
                 opener, base_url, token, document_id
@@ -811,6 +866,7 @@ def test_removing_document_keeps_history_and_prevents_later_injection():
             later_prompt = call_model.call_args_list[1][0][0][-1]["content"]
             assert private_text not in later_prompt
             assert "max_tokens" not in call_model.call_args_list[1][1]
+            assert "chat_template_kwargs" not in call_model.call_args_list[1][1]
 
         with open_no_redirect(
             opener,
@@ -822,6 +878,109 @@ def test_removing_document_keeps_history_and_prevents_later_injection():
             history = _json_response(response)
         assert history["document"] is None
         assert len(history["messages"]) == 4
+
+
+def test_document_profile_without_thinking_toggle_omits_template_kwargs(
+    tmp_path,
+    monkeypatch,
+):
+    profile_config = tmp_path / "llamafile_config.json"
+    profile_config.write_text(
+        json.dumps({
+            "model_profiles": {
+                "unsupported.gguf": {
+                    "context_budget_tokens": 10_000,
+                    "max_response_tokens": 3_000,
+                    "thinking_toggle": False,
+                },
+            },
+        }),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "notes.md",
+            b"document",
+        ) as response:
+            assert response.code == 201
+
+        with (
+            patch.object(
+                login_server,
+                "extract_model_name",
+                return_value="unsupported.gguf",
+            ),
+            patch.object(
+                login_server,
+                "call_llamafile",
+                return_value="Réponse modèle",
+            ) as call_model,
+            api_post(
+                opener,
+                base_url,
+                f"/api/sessions/{session_id}/messages",
+                token,
+                {"content": "Question", "stream": False},
+            ) as response,
+        ):
+            assert response.code == 201
+
+    kwargs = call_model.call_args.kwargs
+    assert kwargs["max_tokens"] == 3_000
+    assert "chat_template_kwargs" not in kwargs
+
+
+def test_document_profile_applies_to_streaming_requests():
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "notes.md",
+            b"document",
+        ) as response:
+            assert response.code == 201
+
+        with (
+            patch.object(
+                login_server,
+                "extract_model_name",
+                return_value="Ornith-1.5-9B-Q4_K_M.gguf",
+            ),
+            patch.object(
+                login_server,
+                "call_llamafile",
+                return_value="Réponse modèle",
+            ) as call_model,
+            api_post(
+                opener,
+                base_url,
+                f"/api/sessions/{session_id}/messages",
+                token,
+                {"content": "Question", "stream": True},
+            ) as response,
+        ):
+            assert response.code == 200
+            response.read()
+
+    kwargs = call_model.call_args.kwargs
+    assert kwargs["max_tokens"] == 4_096
+    assert kwargs["chat_template_kwargs"] == {"enable_thinking": False}
 
 
 def test_deleting_conversation_cascades_to_its_document():
