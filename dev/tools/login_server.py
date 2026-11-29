@@ -146,6 +146,7 @@ MAX_DOCUMENT_PASSAGES = 12
 CHAT_RESPONSE_TRUNCATION_MARKER = (
     "\n\n[Réponse tronquée : limite de génération atteinte.]"
 )
+CHAT_RESPONSE_INTERRUPTED_MARKER = "\n\n[Interrompu]"
 CHAT_RESPONSE_BUDGET_EXHAUSTED_MESSAGE = (
     "Le modèle a épuisé son budget avant de répondre."
 )
@@ -2730,10 +2731,14 @@ def handle_get_messages(
 def _send_sse_event(
     handler: BaseHTTPRequestHandler,
     event: dict[str, Any],
-) -> None:
+) -> bool:
     data = json.dumps(event, ensure_ascii=False).encode("utf-8")
-    handler.wfile.write(b"data: " + data + b"\n\n")
-    handler.wfile.flush()
+    try:
+        handler.wfile.write(b"data: " + data + b"\n\n")
+        handler.wfile.flush()
+    except ConnectionError:
+        return False
+    return True
 
 
 def _build_document_context(
@@ -2876,6 +2881,7 @@ def call_llamafile(
                     stream_usage = None
                     stream_done = False
                     stream_finish_reason = None
+                    client_disconnected = False
                     for raw_line in response:
                         line = raw_line.decode("utf-8").strip()
                         if not line.startswith("data:"):
@@ -2910,18 +2916,32 @@ def call_llamafile(
                         if isinstance(chunk, str) and chunk:
                             full_response.append(chunk)
                             if on_chunk is not None:
-                                on_chunk(chunk)
-                    if not stream_done:
+                                try:
+                                    on_chunk(chunk)
+                                except ConnectionError:
+                                    full_response.pop()
+                                    client_disconnected = True
+                                    response.close()
+                                    break
+                    if client_disconnected:
+                        content = "".join(full_response)
+                        if content.strip():
+                            content += CHAT_RESPONSE_INTERRUPTED_MARKER
+                            if session_id is not None:
+                                add_message(session_id, "assistant", content)
+                        response_data = {"usage": stream_usage}
+                    elif not stream_done:
                         raise LoginError("Flux SSE llamafile incomplet")
-                    content = "".join(full_response)
-                    content = _finalize_llamafile_content(
-                        content,
-                        stream_finish_reason,
-                        on_chunk,
-                    )
-                    if session_id is not None:
-                        add_message(session_id, "assistant", content)
-                    response_data = {"usage": stream_usage}
+                    else:
+                        content = "".join(full_response)
+                        content = _finalize_llamafile_content(
+                            content,
+                            stream_finish_reason,
+                            on_chunk,
+                        )
+                        if session_id is not None:
+                            add_message(session_id, "assistant", content)
+                        response_data = {"usage": stream_usage}
                 else:
                     response_data = json.loads(
                         response.read().decode("utf-8")
@@ -3211,40 +3231,34 @@ def handle_post_message(
             )
             return
         start_time = time.monotonic()
-        handler.send_response(HTTPStatus.OK)
-        handler.send_header(
-            "Content-Type",
-            "text/event-stream; charset=utf-8",
-        )
-        handler.send_header("Cache-Control", "no-cache")
-        handler.send_header("X-Accel-Buffering", "no")
-        handler.end_headers()
-        handler.wfile.flush()
-        _send_sse_event(handler, {"status": "thinking"})
         try:
-            if document is None:
-                response_text = call_llamafile(
-                    messages,
-                    user_id,
-                    session_id,
-                    stream=True,
-                    on_chunk=lambda chunk: _send_sse_event(
-                        handler,
-                        {"delta": chunk},
-                    ),
-                )
-            else:
-                response_text = call_llamafile(
-                    messages,
-                    user_id,
-                    session_id,
-                    stream=True,
-                    on_chunk=lambda chunk: _send_sse_event(
-                        handler,
-                        {"delta": chunk},
-                    ),
-                    **document_generation_options,
-                )
+            handler.send_response(HTTPStatus.OK)
+            handler.send_header(
+                "Content-Type",
+                "text/event-stream; charset=utf-8",
+            )
+            handler.send_header("Cache-Control", "no-cache")
+            handler.send_header("X-Accel-Buffering", "no")
+            handler.end_headers()
+            handler.wfile.flush()
+        except ConnectionError:
+            return
+        if not _send_sse_event(handler, {"status": "thinking"}):
+            return
+
+        def send_chat_chunk(chunk: str) -> None:
+            if not _send_sse_event(handler, {"delta": chunk}):
+                raise ConnectionError("client disconnected")
+
+        try:
+            response_text = call_llamafile(
+                messages,
+                user_id,
+                session_id,
+                stream=True,
+                on_chunk=send_chat_chunk,
+                **document_generation_options,
+            )
         except LoginError as exc:
             _send_sse_event(handler, {"error": str(exc)})
             return

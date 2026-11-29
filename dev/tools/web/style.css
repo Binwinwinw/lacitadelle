@@ -387,6 +387,14 @@ html[data-theme="light"] .message.assistant .message-duration {
   font-weight: 600;
 }
 
+.chat-form button.stop {
+  background: #c0392b;
+}
+
+.chat-form button.stop:hover:not(:disabled) {
+  background: #a93226;
+}
+
 .chat-form button:hover:not(:disabled) {
   background: #3585e0;
 }

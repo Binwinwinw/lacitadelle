@@ -107,7 +107,31 @@ def _new_session(user_id: int, db_path: Path) -> int:
     return citadelle_memory.create_session_for_user(user_id, db_path=db_path)
 
 
-def test_ornith_chat_profile_is_loaded_from_configuration():
+def _write_model_profiles_config(tmp_path, profiles: dict) -> Path:
+    config_path = tmp_path / "llamafile_config.json"
+    config_path.write_text(
+        json.dumps({"model_profiles": profiles}),
+        encoding="utf-8",
+    )
+    return config_path
+
+
+def test_ornith_chat_profile_is_loaded_from_configuration(
+    tmp_path,
+    monkeypatch,
+):
+    profile_config = _write_model_profiles_config(
+        tmp_path,
+        {
+            "Ornith-1.5-9B-Q4_K_M.gguf": {
+                "context_budget_tokens": 16_000,
+                "max_response_tokens": 4_096,
+                "thinking_toggle": True,
+            },
+        },
+    )
+    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+
     profile = login_server._get_chat_model_profile(
         "Ornith-1.5-9B-Q4_K_M.gguf"
     )
@@ -275,7 +299,22 @@ def test_long_document_uses_bounded_document_scoped_retrieval():
     assert "specialtarget" not in other_excerpt
 
 
-def test_upload_followup_and_reload_reuse_the_conversation_document():
+def test_upload_followup_and_reload_reuse_the_conversation_document(
+    tmp_path,
+    monkeypatch,
+):
+    profile_config = _write_model_profiles_config(
+        tmp_path,
+        {
+            "Ornith-1.5-9B-Q4_K_M.gguf": {
+                "context_budget_tokens": 16_000,
+                "max_response_tokens": 4_096,
+                "thinking_toggle": True,
+            },
+        },
+    )
+    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
         user_id = create_test_user(db_path, "alice", "secret123")
@@ -940,7 +979,22 @@ def test_document_profile_without_thinking_toggle_omits_template_kwargs(
     assert "chat_template_kwargs" not in kwargs
 
 
-def test_document_profile_applies_to_streaming_requests():
+def test_document_profile_applies_to_streaming_requests(
+    tmp_path,
+    monkeypatch,
+):
+    profile_config = _write_model_profiles_config(
+        tmp_path,
+        {
+            "Ornith-1.5-9B-Q4_K_M.gguf": {
+                "context_budget_tokens": 16_000,
+                "max_response_tokens": 4_096,
+                "thinking_toggle": True,
+            },
+        },
+    )
+    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
         user_id = create_test_user(db_path, "alice", "secret123")

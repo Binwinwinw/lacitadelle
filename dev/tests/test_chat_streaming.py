@@ -28,15 +28,23 @@ class _FakeSseResponse:
             for event in events
         ]
         self.lines.append(b"data: [DONE]\n\n")
+        self.iterated = 0
+        self.closed = False
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
         return False
 
     def __iter__(self):
-        return iter(self.lines)
+        for line in self.lines:
+            self.iterated += 1
+            yield line
+
+    def close(self):
+        self.closed = True
 
 
 def _call_stream(events, *, session_id=None, on_chunk=None):
@@ -152,6 +160,89 @@ def test_stream_length_marks_partial_response_as_truncated():
     marker = "\n\n[Réponse tronquée : limite de génération atteinte.]"
     assert result == "Partielle" + marker
     assert chunks == ["Partielle", marker]
+
+
+def test_stream_disconnect_closes_upstream_and_saves_partial_as_interrupted():
+    response = _FakeSseResponse([
+        {"choices": [{"delta": {"content": "Partiel"}}]},
+        {"choices": [{"delta": {"content": " non reçu"}}]},
+        {"choices": [{"delta": {"content": "ne doit pas être lu"}}]},
+    ])
+    sent_chunks = []
+
+    def disconnect_on_second_chunk(chunk):
+        if chunk == " non reçu":
+            raise ConnectionResetError("client déconnecté")
+        sent_chunks.append(chunk)
+
+    with (
+        patch.object(
+            login_server.urllib.request,
+            "urlopen",
+            return_value=response,
+        ),
+        patch.object(login_server, "record_inference"),
+        patch.object(login_server, "add_message") as add_message,
+    ):
+        result = login_server.call_llamafile(
+            [{"role": "user", "content": "Salut"}],
+            user_id=1,
+            session_id=42,
+            stream=True,
+            on_chunk=disconnect_on_second_chunk,
+        )
+
+    assert result == "Partiel\n\n[Interrompu]"
+    assert sent_chunks == ["Partiel"]
+    assert response.iterated == 2
+    assert response.closed
+    add_message.assert_called_once_with(
+        42,
+        "assistant",
+        "Partiel\n\n[Interrompu]",
+    )
+
+    next_result, _ = _call_stream([
+        {"choices": [{"delta": {"content": "Après arrêt"}}]},
+    ])
+    assert next_result == "Après arrêt"
+
+
+def test_sse_writer_disconnect_is_reported_without_raising():
+    class DisconnectedWriter:
+        def write(self, _data):
+            raise BrokenPipeError("client déconnecté")
+
+        def flush(self):
+            raise AssertionError("flush must not run after write fails")
+
+    class Handler:
+        wfile = DisconnectedWriter()
+
+    assert login_server._send_sse_event(Handler(), {"delta": "Partiel"}) is False
+
+
+def test_chat_stop_button_is_accessible_and_cancels_only_streaming_requests():
+    script = (Path(login_server.WEB_DIR) / "chat.js").read_text(
+        encoding="utf-8"
+    )
+    style = (Path(login_server.WEB_DIR) / "style.css").read_text(
+        encoding="utf-8"
+    )
+    page = (Path(login_server.WEB_DIR) / "chat.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert '<button type="submit" id="send-btn" disabled>Envoyer</button>' in page
+    assert 'sendBtn.textContent = isStopping ? "Stop" : "Envoyer";' in script
+    assert 'sendBtn.setAttribute("aria-label", sendBtn.textContent);' in script
+    assert "activeChatAbortController.abort();" in script
+    assert 'event.key === "Escape"' in script
+    assert 'error.name === "AbortError"' in script
+    assert "sendBtn.disabled = !streamRequested;" in script
+    assert "setSendButtonState(streamRequested);" in script
+    assert ".chat-form button.stop" in style
+    assert 'const CHAT_RESPONSE_INTERRUPTED_MARKER = "\\n\\n[Interrompu]";' in script
 
 
 @pytest.mark.parametrize("content", ["", None])

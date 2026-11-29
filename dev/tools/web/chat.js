@@ -3,6 +3,7 @@
 let currentSessionId = null;
 let currentChatDocument = null;
 let isSending = false;
+let activeChatAbortController = null;
 let isAdminUser = false;
 let isAnalyzingDocument = false;
 let isManagingChatDocument = false;
@@ -43,6 +44,7 @@ const workflowsByExtension = {
 const allowedChatUploadExtensions = new Set([".md", ".txt", ".sql"]);
 let chatUploadExtensions = new Set();
 let chatUploadCapabilitiesPromise = Promise.resolve();
+const CHAT_RESPONSE_INTERRUPTED_MARKER = "\n\n[Interrompu]";
 
 function renderMarkdown(content) {
 	if (!window.marked || !window.DOMPurify) {
@@ -65,6 +67,16 @@ function renderMarkdown(content) {
 function showStatus(message, isError = false) {
 	statusDiv.textContent = message;
 	statusDiv.className = isError ? "status error" : "status";
+}
+
+function setSendButtonState(isStopping) {
+	sendBtn.textContent = isStopping ? "Stop" : "Envoyer";
+	sendBtn.setAttribute("aria-label", sendBtn.textContent);
+	sendBtn.classList.toggle("stop", isStopping);
+}
+
+function abortChatGeneration() {
+	if (activeChatAbortController) activeChatAbortController.abort();
 }
 
 async function loadChatDocumentCapabilities() {
@@ -492,9 +504,15 @@ async function sendMessage(content) {
 		|| isManagingChatDocument
 	) return;
 
+	const streamRequested =
+		typeof ReadableStream !== "undefined"
+		&& typeof AbortController !== "undefined";
+	const abortController = streamRequested ? new AbortController() : null;
+	activeChatAbortController = abortController;
 	isSending = true;
 	userInput.disabled = true;
-	sendBtn.disabled = true;
+	sendBtn.disabled = !streamRequested;
+	setSendButtonState(streamRequested);
 	updateAnalyzeDocumentButton();
 	updateChatDocumentControls();
 	const loading = createMessage("assistant loading", "Réponse en cours...");
@@ -505,15 +523,16 @@ async function sendMessage(content) {
 	showStatus("Le modèle prépare une réponse...");
 
 	try {
-		const streamRequested = typeof ReadableStream !== "undefined";
+		const requestOptions = {
+			method: "POST",
+			headers: csrfHeaders({ "Content-Type": "application/json" }),
+			body: JSON.stringify({ content, stream: streamRequested }),
+			credentials: "same-origin",
+		};
+		if (abortController) requestOptions.signal = abortController.signal;
 		const response = await fetch(
 			`/api/sessions/${currentSessionId}/messages`,
-			{
-				method: "POST",
-				headers: csrfHeaders({ "Content-Type": "application/json" }),
-				body: JSON.stringify({ content, stream: streamRequested }),
-				credentials: "same-origin",
-			}
+			requestOptions
 		);
 		loading.remove();
 		if (response.status === 401) {
@@ -535,7 +554,11 @@ async function sendMessage(content) {
 			return;
 		}
 
-		if (!response.body || typeof response.body.getReader !== "function") {
+		if (
+			!streamRequested
+			|| !response.body
+			|| typeof response.body.getReader !== "function"
+		) {
 			const data = await response.json();
 			loading.remove();
 			messagesDiv.appendChild(createMessage("user", content));
@@ -647,6 +670,25 @@ async function sendMessage(content) {
 		}
 	} catch (error) {
 		loading.remove();
+		if (error.name === "AbortError") {
+			if (assistantMessage) {
+				assistantMessage.classList.remove("thinking", "streaming");
+				const label = assistantMessage.querySelector(".thinking-label");
+				if (label) label.remove();
+				if (streamedContent.trim()) {
+					streamedContent += CHAT_RESPONSE_INTERRUPTED_MARKER;
+					renderAssistantMarkdown(assistantMessage, streamedContent);
+				} else {
+					assistantMessage.remove();
+				}
+			} else {
+				messagesDiv.appendChild(createMessage("user", content));
+			}
+			userInput.value = "";
+			updateChatDocumentReminder();
+			showStatus("");
+			return;
+		}
 		if (assistantMessage) {
 			assistantMessage.classList.remove("thinking", "streaming");
 			const label = assistantMessage.querySelector(".thinking-label");
@@ -655,7 +697,11 @@ async function sendMessage(content) {
 		}
 		showStatus(`Erreur réseau : ${error.message}`, true);
 	} finally {
+		if (activeChatAbortController === abortController) {
+			activeChatAbortController = null;
+		}
 		isSending = false;
+		setSendButtonState(false);
 		if (currentSessionId !== null) {
 			userInput.disabled = false;
 			sendBtn.disabled = false;
@@ -816,6 +862,10 @@ async function createNewSession() {
 
 chatForm.addEventListener("submit", (event) => {
 	event.preventDefault();
+	if (isSending) {
+		abortChatGeneration();
+		return;
+	}
 	const content = userInput.value.trim();
 	if (content) sendMessage(content);
 });
@@ -827,6 +877,13 @@ userInput.addEventListener("keydown", (event) => {
 	}
 });
 
+document.addEventListener("keydown", (event) => {
+	if (event.key === "Escape" && activeChatAbortController) {
+		event.preventDefault();
+		abortChatGeneration();
+	}
+});
+
 newSessionBtn.addEventListener("click", createNewSession);
 attachChatDocumentButton.addEventListener("click", () => {
 	if (!attachChatDocumentButton.disabled) chatDocumentFile.click();
@@ -834,6 +891,7 @@ attachChatDocumentButton.addEventListener("click", () => {
 chatDocumentFile.addEventListener("change", handleChatDocumentFileSelection);
 removeChatDocumentButton.addEventListener("click", removeChatDocument);
 
+setSendButtonState(false);
 updateChatDocumentControls();
 chatUploadCapabilitiesPromise = loadChatDocumentCapabilities();
 loadPreferences();

@@ -2,6 +2,20 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-11-29] GO DEV-STOP-BUTTON — bouton Stop en génération
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+**Fichiers modifiés** : `dev/tools/login_server.py`,
+`dev/tools/web/chat.js`, `dev/tools/web/style.css`,
+`dev/tests/test_chat_streaming.py`, `dev/tests/test_chat_documents.py` et
+`dev/docs/JOURNALDESMODIFS.md`.
+**Raison** : permettre l'arrêt d'une génération en flux depuis le chat et
+fermer le flux amont llamafile lors de la déconnexion du client.
+**Impact** : texte partiel conservé avec le marqueur `[Interrompu]`; tests
+unitaires vérifiés; essai réel a libéré le slot en moins d'une seconde avec la
+réflexion désactivée et activée. Suite complète : 427 tests; Ruff et
+`node --check` propres. Aucun runtime redémarré.
+
 ## [2026-11-28] GO 16-CHAT-TRUNCATION — traitement des réponses coupées
 
 **Commit** : `ab9446d`.
