@@ -75,6 +75,7 @@ from citadelle_memory import (
     migrate_to_v11,
     migrate_to_v13,
     migrate_to_v14,
+    migrate_to_v15,
     record_inference,
     set_preferences,
     set_setting,
@@ -996,7 +997,8 @@ def handle_get_api_logs_tail(handler: BaseHTTPRequestHandler) -> None:
         "im.model_name, im.duration_ms, im.status, im.prompt_tokens, "
         "im.completion_tokens, im.finish_reason, im.thinking, "
         "im.max_tokens, im.stream, im.response_chars, im.interrupted, "
-        "im.suspected_loop, im.error_category "
+        "im.suspected_loop, im.error_category, im.reasoning_chars, "
+        "im.has_document "
         "FROM inference_metrics AS im "
         "JOIN users AS u ON u.id = im.user_id "
         "LEFT JOIN sessions AS s ON s.id = im.session_id "
@@ -2848,6 +2850,7 @@ def call_llamafile(
     on_chunk: Callable[[str], None] | None = None,
     max_tokens: int | None = None,
     chat_template_kwargs: dict[str, bool] | None = None,
+    has_document: bool = False,
 ) -> str:
     """POST vers llamafile et retourne le contenu assistant.
 
@@ -2860,6 +2863,7 @@ def call_llamafile(
     status = "error"
     prompt_tokens = None
     completion_tokens = None
+    reasoning_chars = None
     model_name = None
     finish_reason_metric = None
     metric_content = ""
@@ -2907,6 +2911,7 @@ def call_llamafile(
                     stream_done = False
                     stream_finish_reason = None
                     client_disconnected = False
+                    reasoning_chars = 0
                     for raw_line in response:
                         line = raw_line.decode("utf-8").strip()
                         if not line.startswith("data:"):
@@ -2940,6 +2945,9 @@ def call_llamafile(
                         delta = choice.get("delta")
                         if not isinstance(delta, dict):
                             continue
+                        reasoning = delta.get("reasoning_content")
+                        if isinstance(reasoning, str):
+                            reasoning_chars += len(reasoning)
                         chunk = delta.get("content")
                         if isinstance(chunk, str) and chunk:
                             full_response.append(chunk)
@@ -2955,6 +2963,7 @@ def call_llamafile(
                         metric_content = "".join(full_response)
                         content = metric_content
                         interrupted = 1
+                        finish_reason_metric = None
                         if content.strip():
                             content += CHAT_RESPONSE_INTERRUPTED_MARKER
                             if session_id is not None:
@@ -3023,11 +3032,18 @@ def call_llamafile(
         if not stream:
             try:
                 choice = response_data["choices"][0]
-                content = choice["message"]["content"]
+                message = choice["message"]
+                content = message["content"]
                 finish_reason = choice.get("finish_reason")
+                reasoning = (
+                    message.get("reasoning_content")
+                    if isinstance(message, dict)
+                    else None
+                )
             except (KeyError, IndexError, TypeError) as exc:
                 error_category = "http"
                 raise LoginError(f"Réponse llamafile inattendue : {exc}") from exc
+            reasoning_chars = len(reasoning) if isinstance(reasoning, str) else 0
             if isinstance(finish_reason, str):
                 finish_reason_metric = finish_reason
             if content is None and finish_reason == "length":
@@ -3065,6 +3081,8 @@ def call_llamafile(
                     )
                 ),
                 error_category=error_category,
+                reasoning_chars=reasoning_chars,
+                has_document=int(has_document),
             )
         except Exception as exc:
             with suppress(OSError):
@@ -3266,6 +3284,7 @@ def handle_post_message(
 
     document_generation_options: dict[str, Any] = {}
     if document is not None:
+        document_generation_options["has_document"] = True
         document_generation_options["max_tokens"] = (
             model_profile.max_response_tokens
         )
@@ -3709,6 +3728,7 @@ def main() -> int:
         migrate_to_v11()
         migrate_to_v13()
         migrate_to_v14()
+        migrate_to_v15()
         created, _, password, message = ensure_admin_exists()
     except (OSError, sqlite3.Error, ValueError, MemoryError) as exc:
         print(

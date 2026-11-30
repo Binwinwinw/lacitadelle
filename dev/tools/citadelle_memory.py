@@ -656,6 +656,21 @@ def migrate_to_v14(db_path: Path | None = None) -> None:
                 )
 
 
+def migrate_to_v15(db_path: Path | None = None) -> None:
+    """Ajoute les longueurs de raisonnement et l'indicateur documentaire."""
+    migrate_to_v14(db_path)
+    with _connect(db_path) as conn:
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(inference_metrics)")
+        }
+        for name in ("reasoning_chars", "has_document"):
+            if name not in columns:
+                conn.execute(
+                    f"ALTER TABLE inference_metrics ADD COLUMN {name} INTEGER"
+                )
+
+
 def set_audit_actor(conn: sqlite3.Connection, actor_id: int | None) -> None:
     """Définit l'acteur dans la transaction BEGIN IMMEDIATE du DELETE."""
     conn.execute(
@@ -731,6 +746,8 @@ def record_inference(
     interrupted: int | None = None,
     suspected_loop: int | None = None,
     error_category: str | None = None,
+    reasoning_chars: int | None = None,
+    has_document: int | None = None,
 ) -> None:
     """Enregistre uniquement les métadonnées non sensibles d'une inférence."""
     if not isinstance(finish_reason, str) or finish_reason not in {
@@ -747,14 +764,29 @@ def record_inference(
         "http",
     }:
         error_category = None
+    if (
+        not isinstance(reasoning_chars, int)
+        or isinstance(reasoning_chars, bool)
+        or reasoning_chars < 0
+    ):
+        reasoning_chars = None
+    if (
+        has_document is not None
+        and (
+            not isinstance(has_document, int)
+            or isinstance(has_document, bool)
+            or has_document not in (0, 1)
+        )
+    ):
+        has_document = None
     with _connect(db_path) as conn:
         conn.execute(
             "INSERT INTO inference_metrics "
             "(user_id, session_id, timestamp, duration_ms, status, "
             "prompt_tokens, completion_tokens, model_name, finish_reason, "
             "thinking, max_tokens, stream, response_chars, interrupted, "
-            "suspected_loop, error_category) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "suspected_loop, error_category, reasoning_chars, has_document) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 session_id,
@@ -772,6 +804,8 @@ def record_inference(
                 interrupted,
                 suspected_loop,
                 error_category,
+                reasoning_chars,
+                has_document,
             ),
         )
 
@@ -789,6 +823,7 @@ def init_db(db_path: Path | None = None) -> None:
     migrate_to_v11(db_path)
     migrate_to_v13(db_path)
     migrate_to_v14(db_path)
+    migrate_to_v15(db_path)
 
 
 def get_preferences(

@@ -13,12 +13,12 @@ V3.1 fonctionnelle localement. La distribution source-only prend en charge
 Windows, Linux et macOS via `install.py`/`lancer.py` et les wrappers natifs.
 Un build PyInstaller Windows autonome est disponible; il télécharge runtime et
 GGUF au premier lancement et conserve les données sous `%APPDATA%\LaCitadelle\`.
-La suite compte 439 tests permanents et `.memory/decisions.md` 142 décisions.
+La suite compte 440 tests permanents et `.memory/decisions.md` 143 décisions.
 V3.0/V3.1 désignent les versions du périmètre d'authentification.
 
-<!-- Décisions comptées le 2026-11-29; 439 tests = suite complète
-DEV-TOKENS-FIX du 2026-11-29. Référence précédente : 436 tests et
-141 décisions (DEV-REQUEST-JOURNAL-COMMIT). D3 avait 418 tests. Sources :
+<!-- Décisions comptées le 2026-11-29; 440 tests = suite complète
+DEV-JOURNAL-V15 du 2026-11-29. Référence précédente : 439 tests et
+142 décisions (DEV-TOKENS-FIX). D3 avait 418 tests. Sources :
 .memory/decisions.md + dernier pytest -q. -->
 
 ## Références projet
@@ -54,7 +54,7 @@ Pour comprendre le projet et savoir quoi faire, lire dans cet ordre :
 3. **AGENTS.md** : comprendre les règles de collaboration (10 règles structurelles).
 4. **dev/docs/ROADMAP.md** : comprendre l'histoire du projet par phase (V1 → Phase 15).
 5. **dev/docs/BACKLOG.md** : comprendre les tâches futures validées (B-1, B-2).
-6. **.memory/decisions.md** : comprendre les décisions actées (142 décisions datées).
+6. **.memory/decisions.md** : comprendre les décisions actées (143 décisions datées).
 7. **dev/docs/JOURNALDEBORD.md / dev/docs/JOURNALDESMODIFS.md** : consulter la chronologie des sessions et la synthèse par commit.
 8. **TODO.md** : consulter la liste partagée des actions encore à mener.
 9. **CHANGELOG.md** : suivre ses pointeurs vers les documents d'historique.
@@ -341,7 +341,7 @@ Le dossier `.memory/` contient la mémoire longue des agents, complémentaire à
 
 | Fichier | Contenu | À lire quand |
 | --- | --- | --- |
-| `.memory/decisions.md` | Décisions actées (142) | Avant toute action structurante |
+| `.memory/decisions.md` | Décisions actées (143) | Avant toute action structurante |
 | `.memory/instructions.md` | Rappel et pointeurs | En début de session |
 | `.memory/preferences.md` | Préférences du décideur | Avant de proposer une solution |
 | `.memory/quirks.md` | Pièges et particularités | Avant de coder |

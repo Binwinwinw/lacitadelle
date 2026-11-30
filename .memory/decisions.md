@@ -3359,3 +3359,27 @@ SSE sans `stream_options`; une sonde directe a confirmé que
 llamafile fournit l'événement `usage`; les réponses, messages persistés et
 marqueurs d'interruption restent inchangés. Les runtimes qui n'émettent pas
 cet événement continuent de produire des compteurs `NULL`.
+
+## [2026-11-29] Métriques de raisonnement et document V15 (décision #143)
+
+**Contexte** : le diagnostic V14 ne distinguait pas une réponse interrompue
+du `finish_reason=stop` reçu juste avant la déconnexion, et ne précisait ni la
+longueur du raisonnement ni la présence d'un contexte documentaire. Ces
+informations sont utiles sans conserver le raisonnement ou le document.
+
+**Décision(s)** :
+1. Ajouter par migration V15 idempotente les colonnes NULLables
+   `reasoning_chars INTEGER` et `has_document INTEGER` à `inference_metrics`.
+2. Enregistrer uniquement le nombre de caractères des fragments
+   `reasoning_content`; utiliser `0` quand aucun caractère de raisonnement
+   n'est reçu et `NULL` quand l'information est inconnue ou que la ligne est
+   ancienne.
+3. Enregistrer `has_document` comme `0`/`1` selon la présence d'un document,
+   sans son contenu ni son nom.
+4. Mettre `finish_reason` à `NULL` si le client se déconnecte pendant le flux,
+   même si le dernier fragment observé indiquait `stop`; conserver le partiel
+   et son marqueur d'interruption.
+
+**Conséquences** : le journal distingue les réponses interrompues, compte les
+caractères de raisonnement et indique la présence d'un document sans stocker
+de texte. La migration n'altère ni les lignes existantes ni les autres tables.

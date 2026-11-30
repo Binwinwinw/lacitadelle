@@ -1,4 +1,4 @@
-# Contrat de la mémoire SQLite — schéma V14
+# Contrat de la mémoire SQLite — schéma V15
 
 ## Rôle et emplacement
 
@@ -46,7 +46,7 @@ CREATE TABLE messages (
 Les dates sont enregistrées en UTC au format ISO 8601. `metadata` est un champ
 texte nullable utilisé pour les métadonnées JSON des messages.
 
-## Tables ajoutées par les migrations V4, V5 et V14
+## Tables ajoutées par les migrations V4, V5, V14 et V15
 
 `migrate_to_v4()` ajoute les préférences :
 
@@ -80,8 +80,8 @@ CREATE TABLE inference_metrics (
 ```
 
 Les migrations V4 et V5 sont idempotentes et sont appelées par `init_db()`
-et au démarrage du proxy. La migration V8 ajoute `model_name`; la migration
-additive V14 ajoute à `inference_metrics` :
+et au démarrage du proxy. La migration V8 ajoute `model_name`; les migrations
+additives V14 et V15 ajoutent à `inference_metrics` :
 
 | Colonne | Type SQLite | Valeur |
 | --- | --- | --- |
@@ -94,12 +94,23 @@ additive V14 ajoute à `inference_metrics` :
 | `suspected_loop` | `INTEGER` | `0` ou `1` |
 | `error_category` | `TEXT` | `timeout`, `connection`, `http`, sinon `NULL` |
 
+La migration V15 ajoute :
+
+| Colonne | Type SQLite | Valeur |
+| --- | --- | --- |
+| `reasoning_chars` | `INTEGER` | nombre de caractères reasoning reçus; `0` si aucun, `NULL` si inconnu |
+| `has_document` | `INTEGER` | `0` sans document, `1` si un document est attaché |
+
 Ces colonnes sont toutes NULLables et sans valeur par défaut déclarée; les
 lignes préexistantes conservent leurs données et lisent `NULL` pour ces
-champs. `status` garde ses valeurs historiques (`ok`, `error`, `timeout`) :
+champs. `reasoning_chars` contient uniquement un compte, jamais le texte du
+raisonnement. `has_document` n'enregistre ni contenu ni nom de document. Si le
+client se déconnecte pendant le flux, `finish_reason` est `NULL` même si
+llamafile avait envoyé `stop`. `status` garde ses valeurs historiques
+(`ok`, `error`, `timeout`) :
 une réponse vide en échec est `error`, tandis qu'une réponse interrompue est
-signalée par `interrupted=1`. Les migrations V4/V5/V8/V14 sont idempotentes
-et appelées par `init_db()` et au démarrage du proxy.
+signalée par `interrupted=1`. Les migrations V4/V5/V8/V14/V15 sont
+idempotentes et appelées par `init_db()` et au démarrage du proxy.
 
 `inference_metrics` ne stocke aucun texte conversationnel : ni message
 utilisateur, contenu documentaire, prompt, réponse, mot de passe, jeton
@@ -139,12 +150,14 @@ Le module expose les opérations suivantes :
   respectivement les préférences et les métadonnées d'inférence.
 - `migrate_to_v14(db_path=None)` : ajoute sans perte les huit colonnes
   nullable du journal de requêtes.
+- `migrate_to_v15(db_path=None)` : ajoute sans perte `reasoning_chars` et
+  `has_document`, deux colonnes `INTEGER` NULLables.
 - `init_db(db_path=None)` : crée les tables du schéma V1 si elles sont
   absentes et applique les migrations additives; ne migre pas une base
   existante vers V3.
 - `record_inference(...)` : persiste uniquement user/session, horodatage,
   durée, statut, compteurs de tokens disponibles et métadonnées de requête;
-  aucun texte conversationnel n'est enregistré.
+  aucun texte conversationnel ni raisonnement n'est enregistré.
 - `ensure_default_user(db_path=None)` : crée le compte historique
   `lacitadelle` si absent et retourne son identifiant.
 - `hash_password(password)` et `verify_password(password, stored_hash)` :

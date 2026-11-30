@@ -2,6 +2,24 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-11-29] GO DEV-JOURNAL-V15 — raisonnement et interruption
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+**Fichiers modifiés** : `dev/tools/citadelle_memory.py`,
+`dev/tools/login_server.py`, `dev/tests/test_inference_metrics.py`,
+`dev/tests/test_logs.py`, `dev/tests/test_chat_documents.py`,
+`dev/docs/MEMORY_CONTRACT.md`, `AGENTS.md`, `dev/docs/JOURNALDEBORD.md`,
+`.memory/decisions.md` et `dev/docs/JOURNALDESMODIFS.md`.
+**Raison** : distinguer un flux interrompu de sa raison amont `stop`, compter
+les caractères de raisonnement sans les stocker et signaler la présence d'un
+document.
+**Impact** : migration additive V15 avec deux colonnes `INTEGER` NULLables;
+la ligne interrompue conserve son partiel avec `finish_reason=NULL`. Suite
+ciblée : 72 tests; suite complète : 440 tests. Migration sur copie : 386
+lignes préservées, valeurs identiques, idempotente et copie supprimée. Ruff :
+seuls N801/N818 préexistants sur `MemoryError_`; Node et `git diff --check`
+propres. Base originale et serveurs non touchés.
+
 ## [2026-11-29] GO DEV-TOKENS-FIX — usage des tokens en flux
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.

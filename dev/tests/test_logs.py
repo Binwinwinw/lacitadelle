@@ -29,6 +29,7 @@ def _prepare_metrics(db_path: Path) -> None:
     citadelle_memory.migrate_to_v5(db_path)
     citadelle_memory.migrate_to_v8(db_path)
     citadelle_memory.migrate_to_v14(db_path)
+    citadelle_memory.migrate_to_v15(db_path)
 
 
 def _record_metric(
@@ -202,6 +203,8 @@ def test_logs_tail_includes_safe_fields_and_reads_legacy_nulls():
             response_chars=15,
             interrupted=0,
             suspected_loop=0,
+            reasoning_chars=5,
+            has_document=1,
         )
         with citadelle_memory._connect(db_path) as conn:
             conn.execute(
@@ -230,6 +233,8 @@ def test_logs_tail_includes_safe_fields_and_reads_legacy_nulls():
         assert current["response_chars"] == 15
         assert current["interrupted"] == 0
         assert current["suspected_loop"] == 0
+        assert current["reasoning_chars"] == 5
+        assert current["has_document"] == 1
         assert current["error_category"] is None
         assert all(
             legacy[field] is None
@@ -241,6 +246,8 @@ def test_logs_tail_includes_safe_fields_and_reads_legacy_nulls():
                 "response_chars",
                 "interrupted",
                 "suspected_loop",
+                "reasoning_chars",
+                "has_document",
                 "error_category",
             )
         )

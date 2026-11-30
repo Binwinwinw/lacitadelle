@@ -265,6 +265,7 @@ def test_call_llamafile_records_usage_without_content_and_is_best_effort():
                     "prompt_tokens, completion_tokens, timestamp, model_name, "
                     "finish_reason, thinking, max_tokens, stream, "
                     "response_chars, interrupted, suspected_loop, "
+                    "reasoning_chars, has_document, "
                     "error_category "
                     "FROM inference_metrics"
                 ).fetchone()
@@ -292,6 +293,8 @@ def test_call_llamafile_records_usage_without_content_and_is_best_effort():
             assert row["response_chars"] == len("Réponse simulée")
             assert row["interrupted"] == 0
             assert row["suspected_loop"] == 0
+            assert row["reasoning_chars"] == 0
+            assert row["has_document"] == 0
             assert row["error_category"] is None
             assert "prompt" not in columns
             assert "response" not in columns
@@ -414,6 +417,88 @@ def test_inference_metrics_v14_migration_is_additive_and_idempotent():
         assert all(rows[0][column[1]] is None for column in new_columns)
 
 
+def test_inference_metrics_v15_migration_is_additive_and_idempotent():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        with citadelle_memory._connect(db_path) as conn:
+            conn.executescript(citadelle_memory.SCHEMA_SQL)
+        citadelle_memory.migrate_to_v5(db_path)
+        citadelle_memory.migrate_to_v8(db_path)
+        citadelle_memory.migrate_to_v14(db_path)
+        user_id = _create_user(db_path, "alice")
+        session_id = _create_session(db_path, user_id)
+        with citadelle_memory._connect(db_path) as conn:
+            conn.execute(
+                "INSERT INTO inference_metrics "
+                "(user_id, session_id, timestamp, duration_ms, status, "
+                "model_name, finish_reason, stream, response_chars, "
+                "interrupted, suspected_loop) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    user_id,
+                    session_id,
+                    citadelle_memory._utcnow(),
+                    23,
+                    "ok",
+                    "test.gguf",
+                    "stop",
+                    1,
+                    9,
+                    0,
+                    0,
+                ),
+            )
+
+        with citadelle_memory._connect(db_path) as conn:
+            before_columns = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+            before_rows = [
+                tuple(row)
+                for row in conn.execute(
+                    "SELECT * FROM inference_metrics ORDER BY id"
+                )
+            ]
+
+        citadelle_memory.migrate_to_v15(db_path)
+        with citadelle_memory._connect(db_path) as conn:
+            after_first = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+        citadelle_memory.migrate_to_v15(db_path)
+
+        with citadelle_memory._connect(db_path) as conn:
+            after_second = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+            rows = conn.execute(
+                "SELECT * FROM inference_metrics ORDER BY id"
+            ).fetchall()
+
+        new_columns = after_first[len(before_columns):]
+        assert [row[1] for row in new_columns] == [
+            "reasoning_chars",
+            "has_document",
+        ]
+        assert all(
+            row[2] == "INTEGER" and row[3] == 0 and row[4] is None
+            for row in new_columns
+        )
+        assert after_first == after_second
+        assert [tuple(row[:len(before_columns)]) for row in rows] == before_rows
+        assert all(row["reasoning_chars"] is None for row in rows)
+        assert all(row["has_document"] is None for row in rows)
+
+
 def test_call_llamafile_records_safe_request_metadata():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"
@@ -421,9 +506,13 @@ def test_call_llamafile_records_safe_request_metadata():
         _create_user(db_path, "alice")
         _create_session(db_path, 1)
         content = "Réponse de test"
+        reasoning = "raisonnement privé"
         response = _FakeResponse({
             "choices": [{
-                "message": {"content": content},
+                "message": {
+                    "content": content,
+                    "reasoning_content": reasoning,
+                },
                 "finish_reason": "stop",
             }],
             "usage": {"prompt_tokens": 3, "completion_tokens": 4},
@@ -434,6 +523,7 @@ def test_call_llamafile_records_safe_request_metadata():
             response,
             max_tokens=64,
             chat_template_kwargs={"enable_thinking": False},
+            has_document=True,
         )
         row = _read_metric(db_path)
 
@@ -446,6 +536,8 @@ def test_call_llamafile_records_safe_request_metadata():
         assert row["response_chars"] == len(content)
         assert row["interrupted"] == 0
         assert row["suspected_loop"] == 0
+        assert row["reasoning_chars"] == len(reasoning)
+        assert row["has_document"] == 1
         assert row["error_category"] is None
         assert all(
             secret not in tuple(row)
@@ -457,6 +549,7 @@ def test_call_llamafile_records_safe_request_metadata():
             )
         )
         assert content not in tuple(row)
+        assert reasoning not in tuple(row)
 
 
 def test_call_llamafile_records_only_the_suspected_loop_flag():
@@ -504,6 +597,8 @@ def test_call_llamafile_records_stream_and_truncated_finish_reason():
         assert row["suspected_loop"] == 0
         assert row["prompt_tokens"] is None
         assert row["completion_tokens"] is None
+        assert row["reasoning_chars"] == 0
+        assert row["has_document"] == 0
 
 
 def test_stream_usage_only_event_records_tokens_without_exposing_usage():
@@ -513,9 +608,18 @@ def test_stream_usage_only_event_records_tokens_without_exposing_usage():
         _create_user(db_path, "alice")
         _create_session(db_path, 1)
         visible_text = "Réponse affichée"
+        reasoning = ("Pense", " local")
         chunks = []
         response = _FakeSseResponse([
-            {"choices": [{"delta": {"content": visible_text}}]},
+            {"choices": [{"delta": {"reasoning_content": reasoning[0]}}]},
+            {
+                "choices": [{
+                    "delta": {
+                        "reasoning_content": reasoning[1],
+                        "content": visible_text,
+                    }
+                }]
+            },
             {"choices": [{"delta": {}, "finish_reason": "stop"}]},
             {
                 "choices": [],
@@ -540,11 +644,14 @@ def test_stream_usage_only_event_records_tokens_without_exposing_usage():
         assert chunks == [visible_text]
         assert row["prompt_tokens"] == 11
         assert row["completion_tokens"] == 7
+        assert row["reasoning_chars"] == sum(map(len, reasoning))
+        assert row["has_document"] == 0
         assert [message["content"] for message in assistant_messages] == [
             visible_text
         ]
         assert "usage" not in result
         assert "11" not in visible_text and "7" not in visible_text
+        assert all(part not in visible_text for part in reasoning)
 
 
 def test_stream_invalid_usage_values_remain_null():
@@ -573,6 +680,8 @@ def test_stream_invalid_usage_values_remain_null():
 
             assert row["prompt_tokens"] is None
             assert row["completion_tokens"] is None
+            assert row["reasoning_chars"] == 0
+            assert row["has_document"] == 0
 
 
 def test_call_llamafile_records_empty_budget_exhaustion_as_error():
@@ -609,8 +718,23 @@ def test_call_llamafile_records_interruption_and_partial_length():
         _create_user(db_path, "alice")
         _create_session(db_path, 1)
         response = _FakeSseResponse([
-            {"choices": [{"delta": {"content": "Partiel"}}]},
-            {"choices": [{"delta": {"content": " rejeté"}}]},
+            {
+                "choices": [{
+                    "delta": {
+                        "content": "Partiel",
+                        "reasoning_content": "plan",
+                    }
+                }]
+            },
+            {
+                "choices": [{
+                    "delta": {
+                        "content": " rejeté",
+                        "reasoning_content": "abc",
+                    },
+                    "finish_reason": "stop",
+                }]
+            },
             {
                 "choices": [],
                 "usage": {"prompt_tokens": 11, "completion_tokens": 7},
@@ -635,6 +759,9 @@ def test_call_llamafile_records_interruption_and_partial_length():
         assert row["stream"] == 1
         assert row["prompt_tokens"] is None
         assert row["completion_tokens"] is None
+        assert row["finish_reason"] is None
+        assert row["reasoning_chars"] == len("planabc")
+        assert row["has_document"] == 0
         assert "Partiel" not in tuple(row)
         with citadelle_memory._connect(db_path) as conn:
             assistant_message = conn.execute(
@@ -724,6 +851,7 @@ def run_all():
         test_inference_session_delete_sets_session_null,
         test_call_llamafile_records_usage_without_content_and_is_best_effort,
         test_inference_metrics_v14_migration_is_additive_and_idempotent,
+        test_inference_metrics_v15_migration_is_additive_and_idempotent,
         test_call_llamafile_records_safe_request_metadata,
         test_call_llamafile_records_only_the_suspected_loop_flag,
         test_call_llamafile_records_stream_and_truncated_finish_reason,

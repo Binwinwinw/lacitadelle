@@ -357,6 +357,7 @@ def test_upload_followup_and_reload_reuse_the_conversation_document(
             first_prompt = call_model.call_args_list[0][0][0][-1]["content"]
             assert private_text in first_prompt
             assert call_model.call_args_list[0][1]["max_tokens"] == 4_096
+            assert call_model.call_args_list[0][1]["has_document"] is True
             assert call_model.call_args_list[0][1]["chat_template_kwargs"] == {
                 "enable_thinking": False
             }
@@ -383,6 +384,7 @@ def test_upload_followup_and_reload_reuse_the_conversation_document(
                 assert response.code == 201
             second_prompt = call_model.call_args_list[1][0][0][-1]["content"]
             assert private_text in second_prompt
+            assert call_model.call_args_list[1][1]["has_document"] is True
 
         with open_no_redirect(
             opener,
@@ -905,6 +907,7 @@ def test_removing_document_keeps_history_and_prevents_later_injection():
             later_prompt = call_model.call_args_list[1][0][0][-1]["content"]
             assert private_text not in later_prompt
             assert "max_tokens" not in call_model.call_args_list[1][1]
+            assert "has_document" not in call_model.call_args_list[1][1]
             assert "chat_template_kwargs" not in call_model.call_args_list[1][1]
 
         with open_no_redirect(
@@ -976,6 +979,7 @@ def test_document_profile_without_thinking_toggle_omits_template_kwargs(
 
     kwargs = call_model.call_args.kwargs
     assert kwargs["max_tokens"] == 3_000
+    assert kwargs["has_document"] is True
     assert "chat_template_kwargs" not in kwargs
 
 
@@ -1034,6 +1038,7 @@ def test_document_profile_applies_to_streaming_requests(
 
     kwargs = call_model.call_args.kwargs
     assert kwargs["max_tokens"] == 4_096
+    assert kwargs["has_document"] is True
     assert kwargs["chat_template_kwargs"] == {"enable_thinking": False}
 
 
