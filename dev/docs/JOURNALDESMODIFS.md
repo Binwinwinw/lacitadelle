@@ -2,6 +2,21 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-11-29] GO DEV-TOKENS-FIX — usage des tokens en flux
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+**Fichiers modifiés** : `dev/tools/login_server.py`,
+`dev/tests/test_chat_streaming.py`, `dev/tests/test_inference_metrics.py`,
+`dev/docs/MEMORY_CONTRACT.md`, `AGENTS.md`, `dev/docs/JOURNALDEBORD.md`,
+`.memory/decisions.md` et `dev/docs/JOURNALDESMODIFS.md`.
+**Raison** : demander à llamafile l'objet usage pendant les réponses SSE afin
+de remplir les compteurs de tokens disponibles.
+**Impact** : `stream_options.include_usage` est envoyé uniquement en flux;
+les JSON non-stream, le texte du chat et les marqueurs Stop restent inchangés.
+Usage-only avec `choices=[]` persisté, usage absent/invalide et déconnexion
+gardés NULL. Suite complète : 439 tests; sonde directe HTTP 200, usage au
+frame 16 avant `[DONE]` au frame 17. Ruff et `node --check` propres.
+
 ## [2026-11-29] GO DEV-REQUEST-JOURNAL — métadonnées des requêtes
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.

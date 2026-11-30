@@ -3340,3 +3340,22 @@ indicateurs de réponse et les catégories d'erreur deviennent consultables;
 aucun texte utilisateur, documentaire, mot de passe, jeton ou contenu généré
 n'est ajouté aux métriques. La migration est additive et préserve les lignes
 existantes.
+
+## [2026-11-29] Demander l'usage des tokens sur les flux (décision #142)
+
+**Contexte** : depuis la migration V14, les métriques savent conserver les
+compteurs de tokens. Le runtime local ne les transmet pas dans les fragments
+SSE sans `stream_options`; une sonde directe a confirmé que
+`include_usage=true` ajoute un fragment `usage` avant `[DONE]`.
+
+**Décision(s)** :
+1. Ajouter `stream_options={"include_usage": true}` uniquement aux requêtes
+   en flux; les requêtes JSON sans flux gardent leur payload actuel.
+2. Lire l'objet `usage` indépendamment de `choices`, sans l'ajouter au texte
+   rendu ou sauvegardé. Les compteurs absents ou invalides restent `NULL`.
+3. Ne pas ajouter de retry, de fallback ni modifier le comportement du chat.
+
+**Conséquences** : les compteurs sont renseignés pour les flux lorsque
+llamafile fournit l'événement `usage`; les réponses, messages persistés et
+marqueurs d'interruption restent inchangés. Les runtimes qui n'émettent pas
+cet événement continuent de produire des compteurs `NULL`.

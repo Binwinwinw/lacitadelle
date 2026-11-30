@@ -110,6 +110,27 @@ def test_call_llamafile_sends_chat_template_kwargs():
     assert payload["chat_template_kwargs"] == {"enable_thinking": False}
 
 
+def test_stream_requests_usage_but_nonstream_does_not():
+    events = [
+        {"choices": [{"delta": {"content": "Bonjour"}, "finish_reason": "stop"}]},
+        {"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 1}},
+    ]
+    result, stream_urlopen = _call_stream(events)
+    stream_payload = json.loads(stream_urlopen.call_args.args[0].data)
+
+    assert result == "Bonjour"
+    assert stream_payload["stream_options"] == {"include_usage": True}
+
+    _, json_urlopen = _call_json({
+        "choices": [{
+            "message": {"content": "Bonjour"},
+            "finish_reason": "stop",
+        }],
+    })
+    json_payload = json.loads(json_urlopen.call_args.args[0].data)
+    assert "stream_options" not in json_payload
+
+
 def test_stream_relays_content_only_and_ignores_reasoning():
     chunks = []
     events = [

@@ -2883,6 +2883,8 @@ def call_llamafile(
             "messages": messages,
             "stream": stream,
         }
+        if stream:
+            payload["stream_options"] = {"include_usage": True}
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if chat_template_kwargs is not None:

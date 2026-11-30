@@ -209,6 +209,7 @@ def _call_with_response(
 ) -> str:
     with (
         patch.object(login_server, "MEMORY_DB_PATH", db_path),
+        patch.object(citadelle_memory, "DB_PATH", db_path),
         patch.object(login_server, "extract_model_name", return_value="test.gguf"),
         patch.object(
             login_server.urllib.request,
@@ -501,6 +502,77 @@ def test_call_llamafile_records_stream_and_truncated_finish_reason():
         assert row["response_chars"] == len(raw_content)
         assert row["interrupted"] == 0
         assert row["suspected_loop"] == 0
+        assert row["prompt_tokens"] is None
+        assert row["completion_tokens"] is None
+
+
+def test_stream_usage_only_event_records_tokens_without_exposing_usage():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        visible_text = "Réponse affichée"
+        chunks = []
+        response = _FakeSseResponse([
+            {"choices": [{"delta": {"content": visible_text}}]},
+            {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+            {
+                "choices": [],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7},
+            },
+        ])
+
+        result = _call_with_response(
+            db_path,
+            response,
+            stream=True,
+            on_chunk=chunks.append,
+        )
+        row = _read_metric(db_path)
+        with citadelle_memory._connect(db_path) as conn:
+            assistant_messages = conn.execute(
+                "SELECT content FROM messages "
+                "WHERE session_id = 1 AND role = 'assistant'"
+            ).fetchall()
+
+        assert result == visible_text
+        assert chunks == [visible_text]
+        assert row["prompt_tokens"] == 11
+        assert row["completion_tokens"] == 7
+        assert [message["content"] for message in assistant_messages] == [
+            visible_text
+        ]
+        assert "usage" not in result
+        assert "11" not in visible_text and "7" not in visible_text
+
+
+def test_stream_invalid_usage_values_remain_null():
+    invalid_usage = [
+        {"prompt_tokens": -1, "completion_tokens": -2},
+        {"prompt_tokens": True, "completion_tokens": False},
+        {"prompt_tokens": "11", "completion_tokens": "7"},
+    ]
+    for usage in invalid_usage:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "test.db"
+            _prepare_db(db_path)
+            _create_user(db_path, "alice")
+            _create_session(db_path, 1)
+            response = _FakeSseResponse([
+                {"choices": [{"delta": {"content": "Réponse"}}]},
+                {"choices": [], "usage": usage},
+            ])
+
+            assert _call_with_response(
+                db_path,
+                response,
+                stream=True,
+            ) == "Réponse"
+            row = _read_metric(db_path)
+
+            assert row["prompt_tokens"] is None
+            assert row["completion_tokens"] is None
 
 
 def test_call_llamafile_records_empty_budget_exhaustion_as_error():
@@ -539,6 +611,10 @@ def test_call_llamafile_records_interruption_and_partial_length():
         response = _FakeSseResponse([
             {"choices": [{"delta": {"content": "Partiel"}}]},
             {"choices": [{"delta": {"content": " rejeté"}}]},
+            {
+                "choices": [],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7},
+            },
         ])
 
         def disconnect_on_second_chunk(chunk: str) -> None:
@@ -557,7 +633,15 @@ def test_call_llamafile_records_interruption_and_partial_length():
         assert row["interrupted"] == 1
         assert row["response_chars"] == len("Partiel")
         assert row["stream"] == 1
+        assert row["prompt_tokens"] is None
+        assert row["completion_tokens"] is None
         assert "Partiel" not in tuple(row)
+        with citadelle_memory._connect(db_path) as conn:
+            assistant_message = conn.execute(
+                "SELECT content FROM messages "
+                "WHERE session_id = 1 AND role = 'assistant'"
+            ).fetchone()
+        assert assistant_message["content"] == "Partiel\n\n[Interrompu]"
 
 
 def test_call_llamafile_records_short_upstream_error_categories():
@@ -575,7 +659,7 @@ def test_call_llamafile_records_short_upstream_error_categories():
         (
             urllib.error.HTTPError(
                 "http://localhost",
-                503,
+                400,
                 "private response",
                 {},
                 None,
@@ -608,6 +692,7 @@ def test_call_llamafile_records_short_upstream_error_categories():
                         [{"role": "user", "content": "private-user-text"}],
                         1,
                         1,
+                        stream=True,
                     )
             except login_server.LoginError:
                 pass
@@ -642,6 +727,8 @@ def run_all():
         test_call_llamafile_records_safe_request_metadata,
         test_call_llamafile_records_only_the_suspected_loop_flag,
         test_call_llamafile_records_stream_and_truncated_finish_reason,
+        test_stream_usage_only_event_records_tokens_without_exposing_usage,
+        test_stream_invalid_usage_values_remain_null,
         test_call_llamafile_records_empty_budget_exhaustion_as_error,
         test_call_llamafile_records_interruption_and_partial_length,
         test_call_llamafile_records_short_upstream_error_categories,

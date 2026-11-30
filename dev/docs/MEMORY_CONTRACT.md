@@ -108,6 +108,12 @@ d'authentification ni détail d'exception. `finish_reason` et
 modèle reste textuel. La détection de boucle enregistre uniquement `0`/`1`
 pour une séquence d'au moins 20 caractères répétée cinq fois d'affilée.
 
+Les appels sans flux conservent les compteurs si llamafile renvoie un objet
+`usage`. Pour les appels en flux, le proxy demande
+`stream_options={"include_usage": true}` et enregistre les compteurs si un
+fragment SSE `usage` est fourni. Sans cet objet, ou si ses compteurs sont
+absents ou invalides, les compteurs concernés restent `NULL`.
+
 ## Migration V2 vers V3
 
 `migrate_to_v3(db_path=None)` vérifie si `users` contient déjà
