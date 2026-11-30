@@ -630,6 +630,32 @@ def migrate_to_v13(db_path: Path | None = None) -> None:
             )
 
 
+def migrate_to_v14(db_path: Path | None = None) -> None:
+    """Ajoute les métadonnées de requête sans modifier les lignes existantes."""
+    migrate_to_v8(db_path)
+    new_columns = (
+        ("finish_reason", "TEXT"),
+        ("thinking", "INTEGER"),
+        ("max_tokens", "INTEGER"),
+        ("stream", "INTEGER"),
+        ("response_chars", "INTEGER"),
+        ("interrupted", "INTEGER"),
+        ("suspected_loop", "INTEGER"),
+        ("error_category", "TEXT"),
+    )
+    with _connect(db_path) as conn:
+        columns = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(inference_metrics)")
+        }
+        for name, column_type in new_columns:
+            if name not in columns:
+                conn.execute(
+                    f"ALTER TABLE inference_metrics "
+                    f"ADD COLUMN {name} {column_type}"
+                )
+
+
 def set_audit_actor(conn: sqlite3.Connection, actor_id: int | None) -> None:
     """Définit l'acteur dans la transaction BEGIN IMMEDIATE du DELETE."""
     conn.execute(
@@ -697,14 +723,38 @@ def record_inference(
     completion_tokens: int | None = None,
     db_path: Path | None = None,
     model_name: str | None = None,
+    finish_reason: str | None = None,
+    thinking: int | None = None,
+    max_tokens: int | None = None,
+    stream: int | None = None,
+    response_chars: int | None = None,
+    interrupted: int | None = None,
+    suspected_loop: int | None = None,
+    error_category: str | None = None,
 ) -> None:
     """Enregistre uniquement les métadonnées non sensibles d'une inférence."""
+    if not isinstance(finish_reason, str) or finish_reason not in {
+        "stop",
+        "length",
+        "content_filter",
+        "tool_calls",
+        "function_call",
+    }:
+        finish_reason = None
+    if not isinstance(error_category, str) or error_category not in {
+        "timeout",
+        "connection",
+        "http",
+    }:
+        error_category = None
     with _connect(db_path) as conn:
         conn.execute(
             "INSERT INTO inference_metrics "
             "(user_id, session_id, timestamp, duration_ms, status, "
-            "prompt_tokens, completion_tokens, model_name) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "prompt_tokens, completion_tokens, model_name, finish_reason, "
+            "thinking, max_tokens, stream, response_chars, interrupted, "
+            "suspected_loop, error_category) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 user_id,
                 session_id,
@@ -714,6 +764,14 @@ def record_inference(
                 prompt_tokens,
                 completion_tokens,
                 model_name,
+                finish_reason,
+                thinking,
+                max_tokens,
+                stream,
+                response_chars,
+                interrupted,
+                suspected_loop,
+                error_category,
             ),
         )
 
@@ -730,6 +788,7 @@ def init_db(db_path: Path | None = None) -> None:
     migrate_to_v10(db_path)
     migrate_to_v11(db_path)
     migrate_to_v13(db_path)
+    migrate_to_v14(db_path)
 
 
 def get_preferences(

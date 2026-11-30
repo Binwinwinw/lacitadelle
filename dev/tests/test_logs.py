@@ -28,6 +28,7 @@ def _api_get(opener, base_url, path, token=None):
 def _prepare_metrics(db_path: Path) -> None:
     citadelle_memory.migrate_to_v5(db_path)
     citadelle_memory.migrate_to_v8(db_path)
+    citadelle_memory.migrate_to_v14(db_path)
 
 
 def _record_metric(
@@ -183,6 +184,69 @@ def test_logs_tail_response_has_no_prompt_or_response():
         assert all("prompt" not in log and "response" not in log for log in logs)
 
 
+def test_logs_tail_includes_safe_fields_and_reads_legacy_nulls():
+    with api_test_context() as (base_url, opener, db_path):
+        _prepare_metrics(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        citadelle_memory.record_inference(
+            user_id,
+            None,
+            duration_ms=21,
+            status="ok",
+            db_path=db_path,
+            model_name="safe.gguf",
+            finish_reason="stop",
+            thinking=0,
+            max_tokens=64,
+            stream=1,
+            response_chars=15,
+            interrupted=0,
+            suspected_loop=0,
+        )
+        with citadelle_memory._connect(db_path) as conn:
+            conn.execute(
+                "INSERT INTO inference_metrics "
+                "(user_id, timestamp, duration_ms, status) "
+                "VALUES (?, ?, ?, 'ok')",
+                (user_id, citadelle_memory._utcnow(), 22),
+            )
+        token = login_as(opener, base_url, "alice", "secret123")
+
+        with _api_get(
+            opener,
+            base_url,
+            "/api/logs/tail",
+            token,
+        ) as response:
+            assert response.code == 200
+            logs = json.loads(response.read())["logs"]
+
+        current = next(log for log in logs if log["model_name"] == "safe.gguf")
+        legacy = next(log for log in logs if log["model_name"] is None)
+        assert current["finish_reason"] == "stop"
+        assert current["thinking"] == 0
+        assert current["max_tokens"] == 64
+        assert current["stream"] == 1
+        assert current["response_chars"] == 15
+        assert current["interrupted"] == 0
+        assert current["suspected_loop"] == 0
+        assert current["error_category"] is None
+        assert all(
+            legacy[field] is None
+            for field in (
+                "finish_reason",
+                "thinking",
+                "max_tokens",
+                "stream",
+                "response_chars",
+                "interrupted",
+                "suspected_loop",
+                "error_category",
+            )
+        )
+        assert all("prompt" not in log and "response" not in log for log in logs)
+
+
 def run_all():
     tests = [
         test_logs_tail_requires_auth,
@@ -190,6 +254,7 @@ def run_all():
         test_logs_tail_user_sees_only_own_metrics,
         test_logs_tail_lines_parameter_is_bounded,
         test_logs_tail_response_has_no_prompt_or_response,
+        test_logs_tail_includes_safe_fields_and_reads_legacy_nulls,
     ]
     for test in tests:
         test()

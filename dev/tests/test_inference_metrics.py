@@ -169,6 +169,69 @@ class _FakeResponse:
         return json.dumps(self.payload).encode("utf-8")
 
 
+class _FakeSseResponse:
+    def __init__(self, events: list[dict]) -> None:
+        self.lines = [
+            f"data: {json.dumps(event)}\n\n".encode()
+            for event in events
+        ]
+        self.lines.append(b"data: [DONE]\n\n")
+        self.closed = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+        return False
+
+    def __iter__(self):
+        yield from self.lines
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def _read_metric(db_path: Path):
+    with citadelle_memory._connect(db_path) as conn:
+        return conn.execute(
+            "SELECT * FROM inference_metrics ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+
+
+def _call_with_response(
+    db_path: Path,
+    response,
+    *,
+    stream: bool = False,
+    on_chunk=None,
+    **kwargs,
+) -> str:
+    with (
+        patch.object(login_server, "MEMORY_DB_PATH", db_path),
+        patch.object(login_server, "extract_model_name", return_value="test.gguf"),
+        patch.object(
+            login_server.urllib.request,
+            "urlopen",
+            return_value=response,
+        ),
+    ):
+        return login_server.call_llamafile(
+            [{
+                "role": "user",
+                "content": (
+                    "private-user-text private-document-text "
+                    "private-password private-token"
+                ),
+            }],
+            1,
+            1,
+            stream=stream,
+            on_chunk=on_chunk,
+            **kwargs,
+        )
+
+
 def test_call_llamafile_records_usage_without_content_and_is_best_effort():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"
@@ -198,7 +261,10 @@ def test_call_llamafile_records_usage_without_content_and_is_best_effort():
             with citadelle_memory._connect(db_path) as conn:
                 row = conn.execute(
                     "SELECT user_id, session_id, duration_ms, status, "
-                    "prompt_tokens, completion_tokens, timestamp, model_name "
+                    "prompt_tokens, completion_tokens, timestamp, model_name, "
+                    "finish_reason, thinking, max_tokens, stream, "
+                    "response_chars, interrupted, suspected_loop, "
+                    "error_category "
                     "FROM inference_metrics"
                 ).fetchone()
                 columns = {
@@ -218,6 +284,14 @@ def test_call_llamafile_records_usage_without_content_and_is_best_effort():
             assert row["completion_tokens"] == 5
             assert row["timestamp"]
             assert row["model_name"] == login_server.extract_model_name()
+            assert row["finish_reason"] is None
+            assert row["thinking"] is None
+            assert row["max_tokens"] is None
+            assert row["stream"] == 0
+            assert row["response_chars"] == len("Réponse simulée")
+            assert row["interrupted"] == 0
+            assert row["suspected_loop"] == 0
+            assert row["error_category"] is None
             assert "prompt" not in columns
             assert "response" not in columns
 
@@ -267,12 +341,311 @@ def test_call_llamafile_records_usage_without_content_and_is_best_effort():
             assert "Réponse simulée" not in stderr.getvalue()
 
 
+def test_inference_metrics_v14_migration_is_additive_and_idempotent():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        with citadelle_memory._connect(db_path) as conn:
+            conn.executescript(citadelle_memory.SCHEMA_SQL)
+        citadelle_memory.migrate_to_v5(db_path)
+        citadelle_memory.migrate_to_v8(db_path)
+        user_id = _create_user(db_path, "second-user")
+        session_id = _create_session(db_path, user_id)
+        with citadelle_memory._connect(db_path) as conn:
+            conn.execute(
+                "INSERT INTO inference_metrics "
+                "(user_id, session_id, timestamp, duration_ms, status, "
+                "model_name) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    user_id,
+                    session_id,
+                    citadelle_memory._utcnow(),
+                    17,
+                    "ok",
+                    "test.gguf",
+                ),
+            )
+
+        with citadelle_memory._connect(db_path) as conn:
+            before_columns = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+            before_row = tuple(
+                conn.execute("SELECT * FROM inference_metrics").fetchone()
+            )
+
+        citadelle_memory.migrate_to_v14(db_path)
+        with citadelle_memory._connect(db_path) as conn:
+            after_first = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+        citadelle_memory.migrate_to_v14(db_path)
+
+        with citadelle_memory._connect(db_path) as conn:
+            after_second = [
+                tuple(row)
+                for row in conn.execute(
+                    "PRAGMA table_info(inference_metrics)"
+                )
+            ]
+            rows = conn.execute("SELECT * FROM inference_metrics").fetchall()
+
+        new_columns = after_first[len(before_columns):]
+        assert [row[1] for row in new_columns] == [
+            "finish_reason",
+            "thinking",
+            "max_tokens",
+            "stream",
+            "response_chars",
+            "interrupted",
+            "suspected_loop",
+            "error_category",
+        ]
+        assert all(row[3] == 0 and row[4] is None for row in new_columns)
+        assert after_first == after_second
+        assert len(rows) == 1
+        assert tuple(rows[0][:len(before_row)]) == before_row
+        assert all(rows[0][column[1]] is None for column in new_columns)
+
+
+def test_call_llamafile_records_safe_request_metadata():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        content = "Réponse de test"
+        response = _FakeResponse({
+            "choices": [{
+                "message": {"content": content},
+                "finish_reason": "stop",
+            }],
+            "usage": {"prompt_tokens": 3, "completion_tokens": 4},
+        })
+
+        result = _call_with_response(
+            db_path,
+            response,
+            max_tokens=64,
+            chat_template_kwargs={"enable_thinking": False},
+        )
+        row = _read_metric(db_path)
+
+        assert result == content
+        assert row["model_name"] == "test.gguf"
+        assert row["finish_reason"] == "stop"
+        assert row["thinking"] == 0
+        assert row["max_tokens"] == 64
+        assert row["stream"] == 0
+        assert row["response_chars"] == len(content)
+        assert row["interrupted"] == 0
+        assert row["suspected_loop"] == 0
+        assert row["error_category"] is None
+        assert all(
+            secret not in tuple(row)
+            for secret in (
+                "private-user-text",
+                "private-document-text",
+                "private-password",
+                "private-token",
+            )
+        )
+        assert content not in tuple(row)
+
+
+def test_call_llamafile_records_only_the_suspected_loop_flag():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        repeated = "0123456789abcdefghij" * 5
+        response = _FakeResponse({
+            "choices": [{
+                "message": {"content": repeated},
+                "finish_reason": "stop",
+            }],
+        })
+
+        assert _call_with_response(db_path, response) == repeated
+        row = _read_metric(db_path)
+
+        assert row["suspected_loop"] == 1
+        assert row["response_chars"] == len(repeated)
+        assert repeated not in tuple(row)
+
+
+def test_call_llamafile_records_stream_and_truncated_finish_reason():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        raw_content = "Réponse partielle"
+        response = _FakeSseResponse([
+            {"choices": [{"delta": {"content": raw_content}}]},
+            {"choices": [{"delta": {}, "finish_reason": "length"}]},
+        ])
+
+        result = _call_with_response(db_path, response, stream=True)
+        row = _read_metric(db_path)
+
+        assert result.startswith(raw_content)
+        assert row["finish_reason"] == "length"
+        assert row["stream"] == 1
+        assert row["response_chars"] == len(raw_content)
+        assert row["interrupted"] == 0
+        assert row["suspected_loop"] == 0
+
+
+def test_call_llamafile_records_empty_budget_exhaustion_as_error():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        response = _FakeResponse({
+            "choices": [{
+                "message": {"content": ""},
+                "finish_reason": "length",
+            }],
+        })
+
+        try:
+            _call_with_response(db_path, response)
+        except login_server.LoginError:
+            pass
+        else:
+            raise AssertionError("Empty exhausted response should fail")
+        row = _read_metric(db_path)
+
+        assert row["status"] == "error"
+        assert row["finish_reason"] == "length"
+        assert row["response_chars"] == 0
+        assert row["interrupted"] == 0
+
+
+def test_call_llamafile_records_interruption_and_partial_length():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        _prepare_db(db_path)
+        _create_user(db_path, "alice")
+        _create_session(db_path, 1)
+        response = _FakeSseResponse([
+            {"choices": [{"delta": {"content": "Partiel"}}]},
+            {"choices": [{"delta": {"content": " rejeté"}}]},
+        ])
+
+        def disconnect_on_second_chunk(chunk: str) -> None:
+            if chunk == " rejeté":
+                raise ConnectionResetError("client déconnecté")
+
+        result = _call_with_response(
+            db_path,
+            response,
+            stream=True,
+            on_chunk=disconnect_on_second_chunk,
+        )
+        row = _read_metric(db_path)
+
+        assert result == "Partiel\n\n[Interrompu]"
+        assert row["interrupted"] == 1
+        assert row["response_chars"] == len("Partiel")
+        assert row["stream"] == 1
+        assert "Partiel" not in tuple(row)
+
+
+def test_call_llamafile_records_short_upstream_error_categories():
+    failures = [
+        (
+            urllib.error.URLError(TimeoutError("timeout detail")),
+            "timeout",
+            "timeout",
+        ),
+        (
+            urllib.error.URLError(ConnectionRefusedError("private host")),
+            "error",
+            "connection",
+        ),
+        (
+            urllib.error.HTTPError(
+                "http://localhost",
+                503,
+                "private response",
+                {},
+                None,
+            ),
+            "error",
+            "http",
+        ),
+    ]
+    for failure, expected_status, expected_category in failures:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            db_path = Path(temp_dir) / "test.db"
+            _prepare_db(db_path)
+            _create_user(db_path, "alice")
+            _create_session(db_path, 1)
+            try:
+                with (
+                    patch.object(login_server, "MEMORY_DB_PATH", db_path),
+                    patch.object(
+                        login_server,
+                        "extract_model_name",
+                        return_value="test.gguf",
+                    ),
+                    patch.object(
+                        login_server.urllib.request,
+                        "urlopen",
+                        side_effect=failure,
+                    ),
+                ):
+                    login_server.call_llamafile(
+                        [{"role": "user", "content": "private-user-text"}],
+                        1,
+                        1,
+                    )
+            except login_server.LoginError:
+                pass
+            else:
+                raise AssertionError("Upstream failure should raise LoginError")
+            row = _read_metric(db_path)
+
+            assert row["status"] == expected_status
+            assert row["error_category"] == expected_category
+            assert "private-user-text" not in tuple(row)
+            assert "private host" not in tuple(row)
+            assert "private response" not in tuple(row)
+
+
+def test_suspected_loop_detection_is_pure_and_handles_empty_text():
+    repeated = "0123456789abcdefghij" * 5
+
+    assert login_server.has_suspected_loop(repeated)
+    assert not login_server.has_suspected_loop(
+        "Une phrase normale qui ne se répète pas."
+    )
+    assert not login_server.has_suspected_loop("")
+
+
 def run_all():
     tests = [
         test_record_inference_is_scoped_to_user,
         test_inference_cascade_on_user_delete,
         test_inference_session_delete_sets_session_null,
         test_call_llamafile_records_usage_without_content_and_is_best_effort,
+        test_inference_metrics_v14_migration_is_additive_and_idempotent,
+        test_call_llamafile_records_safe_request_metadata,
+        test_call_llamafile_records_only_the_suspected_loop_flag,
+        test_call_llamafile_records_stream_and_truncated_finish_reason,
+        test_call_llamafile_records_empty_budget_exhaustion_as_error,
+        test_call_llamafile_records_interruption_and_partial_length,
+        test_call_llamafile_records_short_upstream_error_categories,
+        test_suspected_loop_detection_is_pure_and_handles_empty_text,
     ]
     for test in tests:
         test()

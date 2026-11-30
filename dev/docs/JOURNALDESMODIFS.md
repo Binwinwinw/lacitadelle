@@ -2,6 +2,24 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-11-29] GO DEV-REQUEST-JOURNAL — métadonnées des requêtes
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+**Fichiers modifiés** : `dev/tools/citadelle_memory.py`,
+`dev/tools/login_server.py`, `dev/tests/test_inference_metrics.py`,
+`dev/tests/test_logs.py`, `dev/docs/MEMORY_CONTRACT.md`, `AGENTS.md`,
+`dev/docs/JOURNALDEBORD.md`, `.memory/decisions.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+**Raison** : enrichir `inference_metrics` pour diagnostiquer les issues de
+requêtes sans enregistrer de texte conversationnel.
+**Impact** : migration additive V14, huit colonnes NULLables et lecture admin
+des seules métadonnées; suite complète : 436 tests. Migration sur copie :
+377 lignes avant/après, valeurs conservées, idempotence confirmée, copie
+supprimée. `node --check` réussi. Ruff complet reste en échec sur 46 diagnostics
+préexistants; les fichiers modifiés sont propres hors N801/N818 préexistants
+sur `MemoryError_`. Détecteur mesuré à 25 000 caractères : maximum 3,01 ms sur
+texte normal et 0,0041 ms sur texte en boucle.
+
 ## [2026-11-29] GO DEV-STOP-BUTTON — bouton Stop en génération
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.

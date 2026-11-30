@@ -74,6 +74,7 @@ from citadelle_memory import (
     migrate_to_v10,
     migrate_to_v11,
     migrate_to_v13,
+    migrate_to_v14,
     record_inference,
     set_preferences,
     set_setting,
@@ -993,7 +994,9 @@ def handle_get_api_logs_tail(handler: BaseHTTPRequestHandler) -> None:
     query = (
         "SELECT im.id, im.timestamp, u.username, s.title AS session_title, "
         "im.model_name, im.duration_ms, im.status, im.prompt_tokens, "
-        "im.completion_tokens "
+        "im.completion_tokens, im.finish_reason, im.thinking, "
+        "im.max_tokens, im.stream, im.response_chars, im.interrupted, "
+        "im.suspected_loop, im.error_category "
         "FROM inference_metrics AS im "
         "JOIN users AS u ON u.id = im.user_id "
         "LEFT JOIN sessions AS s ON s.id = im.session_id "
@@ -2831,6 +2834,11 @@ def _finalize_llamafile_content(
     return content
 
 
+def has_suspected_loop(content: str) -> bool:
+    """Détecte un bloc de 20 caractères répété au moins cinq fois."""
+    return re.search(r"(.{20})\1{4}", content, flags=re.DOTALL) is not None
+
+
 def call_llamafile(
     messages: list[dict],
     user_id: int,
@@ -2853,6 +2861,21 @@ def call_llamafile(
     prompt_tokens = None
     completion_tokens = None
     model_name = None
+    finish_reason_metric = None
+    metric_content = ""
+    response_parts: list[str] = []
+    interrupted = 0
+    error_category = None
+    enable_thinking = (
+        chat_template_kwargs.get("enable_thinking")
+        if chat_template_kwargs is not None
+        else None
+    )
+    thinking = (
+        int(enable_thinking)
+        if isinstance(enable_thinking, bool)
+        else None
+    )
     try:
         model_name = extract_model_name()
         payload = {
@@ -2877,7 +2900,7 @@ def call_llamafile(
                 timeout=HTTP_TIMEOUT,
             ) as response:
                 if stream:
-                    full_response: list[str] = []
+                    full_response = response_parts
                     stream_usage = None
                     stream_done = False
                     stream_finish_reason = None
@@ -2893,10 +2916,12 @@ def call_llamafile(
                         try:
                             event = json.loads(event_data)
                         except json.JSONDecodeError as exc:
+                            error_category = "http"
                             raise LoginError(
                                 f"Événement SSE llamafile invalide : {exc}"
                             ) from exc
                         if not isinstance(event, dict):
+                            error_category = "http"
                             raise LoginError("Événement SSE llamafile invalide")
                         if isinstance(event.get("usage"), dict):
                             stream_usage = event["usage"]
@@ -2909,6 +2934,7 @@ def call_llamafile(
                         finish_reason = choice.get("finish_reason")
                         if isinstance(finish_reason, str):
                             stream_finish_reason = finish_reason
+                            finish_reason_metric = finish_reason
                         delta = choice.get("delta")
                         if not isinstance(delta, dict):
                             continue
@@ -2924,16 +2950,20 @@ def call_llamafile(
                                     response.close()
                                     break
                     if client_disconnected:
-                        content = "".join(full_response)
+                        metric_content = "".join(full_response)
+                        content = metric_content
+                        interrupted = 1
                         if content.strip():
                             content += CHAT_RESPONSE_INTERRUPTED_MARKER
                             if session_id is not None:
                                 add_message(session_id, "assistant", content)
                         response_data = {"usage": stream_usage}
                     elif not stream_done:
+                        error_category = "connection"
                         raise LoginError("Flux SSE llamafile incomplet")
                     else:
-                        content = "".join(full_response)
+                        metric_content = "".join(full_response)
+                        content = metric_content
                         content = _finalize_llamafile_content(
                             content,
                             stream_finish_reason,
@@ -2947,17 +2977,24 @@ def call_llamafile(
                         response.read().decode("utf-8")
                     )
         except urllib.error.HTTPError as exc:
+            error_category = "http"
             raise LoginError(f"Erreur HTTP llamafile : {exc.code}") from exc
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError):
                 status = "timeout"
+                error_category = "timeout"
+            else:
+                error_category = "connection"
             raise LoginError(f"Erreur réseau llamafile : {exc.reason}") from exc
         except TimeoutError as exc:
             status = "timeout"
+            error_category = "timeout"
             raise LoginError(f"Erreur réseau llamafile : {exc}") from exc
         except OSError as exc:
+            error_category = "connection"
             raise LoginError(f"Erreur réseau llamafile : {exc}") from exc
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            error_category = "http"
             raise LoginError(f"Réponse llamafile invalide : {exc}") from exc
 
         usage = (
@@ -2987,11 +3024,16 @@ def call_llamafile(
                 content = choice["message"]["content"]
                 finish_reason = choice.get("finish_reason")
             except (KeyError, IndexError, TypeError) as exc:
+                error_category = "http"
                 raise LoginError(f"Réponse llamafile inattendue : {exc}") from exc
+            if isinstance(finish_reason, str):
+                finish_reason_metric = finish_reason
             if content is None and finish_reason == "length":
                 content = ""
             elif not isinstance(content, str):
+                error_category = "http"
                 raise LoginError("Réponse llamafile vide ou invalide")
+            metric_content = content
             content = _finalize_llamafile_content(content, finish_reason)
         status = "ok"
         return content
@@ -3007,6 +3049,20 @@ def call_llamafile(
                 completion_tokens=completion_tokens,
                 db_path=MEMORY_DB_PATH,
                 model_name=model_name,
+                finish_reason=finish_reason_metric,
+                thinking=thinking,
+                max_tokens=max_tokens,
+                stream=int(stream),
+                response_chars=len(
+                    "".join(response_parts) if stream else metric_content
+                ),
+                interrupted=interrupted,
+                suspected_loop=int(
+                    has_suspected_loop(
+                        "".join(response_parts) if stream else metric_content
+                    )
+                ),
+                error_category=error_category,
             )
         except Exception as exc:
             with suppress(OSError):
@@ -3650,6 +3706,7 @@ def main() -> int:
         migrate_to_v10()
         migrate_to_v11()
         migrate_to_v13()
+        migrate_to_v14()
         created, _, password, message = ensure_admin_exists()
     except (OSError, sqlite3.Error, ValueError, MemoryError) as exc:
         print(

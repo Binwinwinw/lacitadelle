@@ -3314,3 +3314,29 @@ ignorait ce réglage, ne vaut donc pas pour tous les modèles.
 configurée et mesurée par modèle; les conversations sans document gardent leur
 comportement. Le budget Ornith est provisoire et pourra être révisé avec de
 nouvelles mesures. 140 décisions.
+
+## [2026-11-29] Journal de requêtes V14 sans texte conversationnel (décision #141)
+
+**Contexte** : les incidents d'inférence nécessitent des métadonnées de
+diagnostic supplémentaires, sans persister le contenu des conversations ou
+des documents. La table `inference_metrics` existe depuis la V5 et conserve
+déjà l'identité du modèle depuis la V8.
+
+**Décision(s)** :
+1. Ajouter par migration V14 idempotente huit colonnes NULLables à
+   `inference_metrics`; les anciennes lignes restent inchangées et lisent
+   `NULL` pour ces champs.
+2. Limiter `finish_reason` à `stop`, `length`, `content_filter`, `tool_calls`
+   et `function_call`; limiter `error_category` à `timeout`, `connection` et
+   `http`. Ne stocker que des compteurs ou indicateurs pour les autres champs.
+3. Conserver les statuts historiques `ok`, `error` et `timeout`; un échec de
+   réponse vide est `error`, une interruption est signalée par
+   `interrupted=1`, et une boucle suspectée par un indicateur `0`/`1`.
+4. Exposer ces champs non conversationnels dans la lecture authentifiée des
+   logs, sans modifier le payload envoyé au modèle ni le frontend.
+
+**Conséquences** : les paramètres transmis, la fin de génération, les
+indicateurs de réponse et les catégories d'erreur deviennent consultables;
+aucun texte utilisateur, documentaire, mot de passe, jeton ou contenu généré
+n'est ajouté aux métriques. La migration est additive et préserve les lignes
+existantes.

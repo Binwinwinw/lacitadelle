@@ -1,4 +1,4 @@
-# Contrat de la mémoire SQLite — schéma V5
+# Contrat de la mémoire SQLite — schéma V14
 
 ## Rôle et emplacement
 
@@ -46,7 +46,7 @@ CREATE TABLE messages (
 Les dates sont enregistrées en UTC au format ISO 8601. `metadata` est un champ
 texte nullable utilisé pour les métadonnées JSON des messages.
 
-## Tables ajoutées par les migrations V4 et V5
+## Tables ajoutées par les migrations V4, V5 et V14
 
 `migrate_to_v4()` ajoute les préférences :
 
@@ -80,8 +80,33 @@ CREATE TABLE inference_metrics (
 ```
 
 Les migrations V4 et V5 sont idempotentes et sont appelées par `init_db()`
-et au démarrage du proxy. `inference_metrics` ne stocke que les métadonnées :
-aucun prompt, aucune réponse générée ni secret.
+et au démarrage du proxy. La migration V8 ajoute `model_name`; la migration
+additive V14 ajoute à `inference_metrics` :
+
+| Colonne | Type SQLite | Valeur |
+| --- | --- | --- |
+| `finish_reason` | `TEXT` | raison connue (`stop`, `length`, etc.), sinon `NULL` |
+| `thinking` | `INTEGER` | `0`/`1` si `enable_thinking` a été envoyé, sinon `NULL` |
+| `max_tokens` | `INTEGER` | plafond envoyé, sinon `NULL` |
+| `stream` | `INTEGER` | `0` ou `1` |
+| `response_chars` | `INTEGER` | caractères générés, sans marqueur d’état |
+| `interrupted` | `INTEGER` | `0` ou `1` |
+| `suspected_loop` | `INTEGER` | `0` ou `1` |
+| `error_category` | `TEXT` | `timeout`, `connection`, `http`, sinon `NULL` |
+
+Ces colonnes sont toutes NULLables et sans valeur par défaut déclarée; les
+lignes préexistantes conservent leurs données et lisent `NULL` pour ces
+champs. `status` garde ses valeurs historiques (`ok`, `error`, `timeout`) :
+une réponse vide en échec est `error`, tandis qu'une réponse interrompue est
+signalée par `interrupted=1`. Les migrations V4/V5/V8/V14 sont idempotentes
+et appelées par `init_db()` et au démarrage du proxy.
+
+`inference_metrics` ne stocke aucun texte conversationnel : ni message
+utilisateur, contenu documentaire, prompt, réponse, mot de passe, jeton
+d'authentification ni détail d'exception. `finish_reason` et
+`error_category` sont limités à des valeurs courtes connues; seul le nom du
+modèle reste textuel. La détection de boucle enregistre uniquement `0`/`1`
+pour une séquence d'au moins 20 caractères répétée cinq fois d'affilée.
 
 ## Migration V2 vers V3
 
@@ -106,11 +131,14 @@ Le module expose les opérations suivantes :
 - `migrate_to_v3(db_path=None)` : migration destructive décrite ci-dessus.
 - `migrate_to_v4(db_path=None)` et `migrate_to_v5(db_path=None)` : ajoutent
   respectivement les préférences et les métadonnées d'inférence.
+- `migrate_to_v14(db_path=None)` : ajoute sans perte les huit colonnes
+  nullable du journal de requêtes.
 - `init_db(db_path=None)` : crée les tables du schéma V1 si elles sont
-  absentes et applique les migrations additives V4/V5; ne migre pas une base
+  absentes et applique les migrations additives; ne migre pas une base
   existante vers V3.
 - `record_inference(...)` : persiste uniquement user/session, horodatage,
-  durée, statut et compteurs de tokens disponibles.
+  durée, statut, compteurs de tokens disponibles et métadonnées de requête;
+  aucun texte conversationnel n'est enregistré.
 - `ensure_default_user(db_path=None)` : crée le compte historique
   `lacitadelle` si absent et retourne son identifiant.
 - `hash_password(password)` et `verify_password(password, stored_hash)` :
