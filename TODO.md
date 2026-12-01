@@ -4,7 +4,7 @@
 tâche terminée est supprimée ici; sa trace reste dans
 `dev/docs/JOURNALDESMODIFS.md` et `dev/docs/JOURNALDEBORD.md`.
 
-**Dernière mise à jour** : 2026-11-28.
+**Dernière mise à jour** : 2026-12-01.
 
 ## Actif
 
@@ -56,9 +56,6 @@ tâche terminée est supprimée ici; sa trace reste dans
 - [ ] Publier manuellement la release GitHub `v3.1.0` avec l'EXE Windows et
   l'archive source-only après validation du Décideur. — Propriétaire :
   Décideur.
-- [ ] Décider, par un GO distinct, si le lot DEV-CONFIG-LOCAL-2 peut être
-  commité. — Propriétaire : Décideur.
-
 ## Prochains GO planifiés (post-v3.0.0)
 
 - [ ] **14-CONCURRENCE** : définir la charge cible, mesurer la capacité et
@@ -91,6 +88,9 @@ tâche terminée est supprimée ici; sa trace reste dans
   Décideur.
 - [ ] **16-FEATURE-ORCHESTRATION-LOG** : validation manuelle de la colonne
   et du filtre de modèle dans les logs admin. — Propriétaire : Décideur.
+- [ ] Observer une requête qui envoie effectivement `chat_template_kwargs`
+  et relever une métrique `thinking=0/1`; aucune des 396 lignes examinées
+  n'en contient. — Propriétaire : Décideur.
 - [ ] **MODELE-NETTOYAGE** — migration v10 : supprimer qwen2.5-3b,
   Mistral-Nemo-12B et Gemma-2-9B de `allowed_models`. Garder Ornith
   (champion), Llama-3.1-8B (tool calling), Qwen3.5-9B (challenger) et les

@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-01] GO DEV-DOC-LIVE-CLOSE — consignation de la validation réelle
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+**Fichiers modifiés** : `TODO.md`, `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+**Raison** : consigner les observations en conditions réelles après le
+redémarrage du 2026-12-01, sans exposer de texte de conversation.
+**Impact** : le proxy journalise le compte de raisonnement, l'indicateur de
+document et l'interruption Stop observés; la ligne 399 a `finish_reason=NULL`
+et conserve un partiel. L'arrêt du processus et la requête suivante ont été
+vérifiés manuellement par le Décideur, pas automatisés. `thinking=0/1` reste
+à observer. Aucun code, test, serveur ni base modifié.
+
 ## [2026-12-01] GO DEV-CONFIG-LOCAL-2 — surcharge locale des profils
 
 **Commit** : en attente d'un GO de commit distinct.
