@@ -56,6 +56,8 @@ tâche terminée est supprimée ici; sa trace reste dans
 - [ ] Publier manuellement la release GitHub `v3.1.0` avec l'EXE Windows et
   l'archive source-only après validation du Décideur. — Propriétaire :
   Décideur.
+- [ ] Décider, par un GO distinct, si le lot DEV-CONFIG-LOCAL-2 peut être
+  commité. — Propriétaire : Décideur.
 
 ## Prochains GO planifiés (post-v3.0.0)
 

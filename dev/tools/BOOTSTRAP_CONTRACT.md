@@ -33,6 +33,39 @@ document lui transmettent `false`. Un modèle absent de la map garde les
 valeurs rétrocompatibles du proxy : 8 000 tokens de contexte, 2 048 tokens de
 réponse et aucun paramètre de template.
 
+### Surcharge locale des profils (proxy)
+
+Le proxy peut fusionner la seule section `model_profiles` depuis
+`llamafile_config.local.json`, sans modifier le manifeste versionné ni
+permettre de remplacer les URL, checksums ou destinations des assets. En mode
+source, le fichier est dans `citadelle_data/`; en mode PyInstaller, il est dans
+`<dossier utilisateur>/citadelle_data/` (par exemple
+`%APPDATA%\LaCitadelle\citadelle_data\` sous Windows). `bootstrap.py` ignore ce
+fichier et continue d'utiliser `llamafile_config.json` pour les assets.
+
+Exemple de surcharge locale :
+
+```json
+{
+  "model_profiles": {
+    "Ornith-1.5-9B-Q4_K_M.gguf": {
+      "thinking_toggle": false
+    }
+  }
+}
+```
+
+Les profils sont fusionnés par nom de modèle puis par clé : une valeur locale
+valide remplace uniquement cette valeur par défaut. Les clés locales inconnues
+ou invalides sont ignorées avec avertissement; un nouveau profil n'est accepté
+que si `context_budget_tokens`, `max_response_tokens` et `thinking_toggle`
+sont tous valides. Une section `assets` locale est toujours ignorée et signalée.
+Un fichier absent n'ajoute aucune surcharge; un fichier illisible, un JSON
+invalide ou une structure racine incorrecte produit un avertissement sur
+`stderr` puis les profils versionnés restent actifs. Un même avertissement
+n'est émis qu'une fois par cause pendant le processus. Aucun chargement
+n'écrit dans le manifeste ou dans le fichier local.
+
 ### Chaque asset (clé du dict `assets`)
 
 La clé est un identifiant logique (ex. `runtime-universal`). Champs obligatoires :

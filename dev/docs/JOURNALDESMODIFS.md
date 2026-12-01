@@ -2,6 +2,23 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-01] GO DEV-CONFIG-LOCAL-2 — surcharge locale des profils
+
+**Commit** : en attente d'un GO de commit distinct.
+**Fichiers modifiés** : `dev/tools/login_server.py`,
+`dev/tests/test_chat_documents.py`, `dev/tests/test_model_config_local.py`,
+`dev/tools/BOOTSTRAP_CONTRACT.md`, `AGENTS.md`,
+`dev/docs/JOURNALDEBORD.md`, `dev/docs/JOURNALDESMODIFS.md` et
+`.memory/decisions.md`, `TODO.md`. Fichier local ignoré :
+`citadelle_data/llamafile_config.local.json`.
+**Raison** : séparer les préférences de profils personnelles des valeurs par
+défaut versionnées, sans permettre de modifier le manifeste d'assets.
+**Impact** : fusion locale par profil et par clé, avertissements bornés,
+assets locaux ignorés. Configuration personnelle vérifiée égale avant/après
+restauration du manifeste. Suite complète : 460 tests; Ruff hors N801/N818,
+`node --check` et `git diff --check` propres. Aucun serveur redémarré ni base
+SQLite modifiée.
+
 ## [2026-11-29] GO DEV-JOURNAL-V15 — raisonnement et interruption
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.

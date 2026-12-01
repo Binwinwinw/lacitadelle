@@ -117,6 +117,7 @@ MODEL_PROFILE_CONFIG_PATH = TOOLS_BUNDLE_DIR / "llamafile_config.json"
 ORNITH_MODEL_FILENAME = "Ornith-1.5-9B-Q4_K_M.gguf"
 MAX_CONTEXT_TOKENS = 8000  # 1 token ≈ 4 caractères
 DEFAULT_CHAT_RESPONSE_TOKENS = 2_048
+_LOCAL_PROFILE_CONFIG_WARNINGS: set[tuple[str, str]] = set()
 
 
 @dataclass(frozen=True)
@@ -381,7 +382,34 @@ def extract_model_name() -> str:
     return Path(recommended_model or DEFAULT_MODEL_PATH).name
 
 
-def _get_chat_model_profile(model_name: str) -> ChatModelProfile:
+def _local_model_profile_config_path() -> Path:
+    return citadelle_memory.CITADELLE_DATA_DIR / "llamafile_config.local.json"
+
+
+def _warn_local_profile_config(path: Path, cause: str) -> None:
+    warning_key = (str(path), cause)
+    if warning_key in _LOCAL_PROFILE_CONFIG_WARNINGS:
+        return
+    _LOCAL_PROFILE_CONFIG_WARNINGS.add(warning_key)
+    sys.stderr.write(
+        "[config] Surcharge locale des profils ignorée "
+        f"({cause}); configuration versionnée conservée.\n"
+    )
+
+
+def _valid_local_profile_value(key: str, value: Any) -> bool:
+    if key in {"context_budget_tokens", "max_response_tokens"}:
+        return (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and value > 0
+        )
+    if key == "thinking_toggle":
+        return isinstance(value, bool)
+    return False
+
+
+def _load_model_profile_config() -> dict:
     try:
         with MODEL_PROFILE_CONFIG_PATH.open("r", encoding="utf-8") as config_file:
             config = json.load(config_file)
@@ -393,6 +421,88 @@ def _get_chat_model_profile(model_name: str) -> ChatModelProfile:
     profiles = config.get("model_profiles", {})
     if not isinstance(profiles, dict):
         raise ValueError("model_profiles doit être un objet")
+
+    local_path = _local_model_profile_config_path()
+    try:
+        with local_path.open("r", encoding="utf-8") as local_file:
+            local_config = json.load(local_file)
+    except FileNotFoundError:
+        return config
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        _warn_local_profile_config(local_path, "fichier illisible ou JSON invalide")
+        return config
+
+    if not isinstance(local_config, dict):
+        _warn_local_profile_config(local_path, "la racine doit être un objet")
+        return config
+
+    if "assets" in local_config:
+        _warn_local_profile_config(local_path, "la clé assets n'est pas surchargeable")
+    for key in local_config.keys() - {"model_profiles", "assets"}:
+        _warn_local_profile_config(local_path, f"clé racine inconnue: {key}")
+
+    local_profiles = local_config.get("model_profiles", {})
+    if not isinstance(local_profiles, dict):
+        _warn_local_profile_config(
+            local_path,
+            "model_profiles doit être un objet",
+        )
+        return config
+
+    merged_profiles = dict(profiles)
+    valid_profile_keys = {
+        "context_budget_tokens",
+        "max_response_tokens",
+        "thinking_toggle",
+    }
+    for model_name, local_profile in local_profiles.items():
+        if not isinstance(local_profile, dict):
+            _warn_local_profile_config(
+                local_path,
+                f"profil invalide: {model_name}",
+            )
+            continue
+
+        valid_values = {}
+        for key, value in local_profile.items():
+            if key not in valid_profile_keys:
+                _warn_local_profile_config(
+                    local_path,
+                    f"clé de profil inconnue: {model_name}.{key}",
+                )
+            elif _valid_local_profile_value(key, value):
+                valid_values[key] = value
+            else:
+                _warn_local_profile_config(
+                    local_path,
+                    f"valeur invalide: {model_name}.{key}",
+                )
+
+        if model_name not in profiles:
+            if valid_profile_keys.issubset(valid_values):
+                merged_profiles[model_name] = valid_values
+            else:
+                _warn_local_profile_config(
+                    local_path,
+                    f"profil inconnu incomplet: {model_name}",
+                )
+            continue
+
+        default_profile = profiles[model_name]
+        if not isinstance(default_profile, dict):
+            continue
+        merged_profile = dict(default_profile)
+        merged_profile.update(valid_values)
+        merged_profiles[model_name] = merged_profile
+
+    merged_config = dict(config)
+    merged_config["model_profiles"] = merged_profiles
+    return merged_config
+
+
+def _get_chat_model_profile(model_name: str) -> ChatModelProfile:
+    config = _load_model_profile_config()
+    profiles = config.get("model_profiles", {})
     profile_data = profiles.get(model_name)
     if profile_data is None:
         return DEFAULT_CHAT_MODEL_PROFILE

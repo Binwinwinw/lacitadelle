@@ -26,6 +26,25 @@ login_as = test_helpers.login_as
 open_no_redirect = test_helpers.open_no_redirect
 
 
+@pytest.fixture(autouse=True)
+def isolate_local_model_profile_config(tmp_path, monkeypatch):
+    local_path = tmp_path / "llamafile_config.local.json"
+    monkeypatch.setattr(
+        login_server,
+        "_local_model_profile_config_path",
+        lambda: local_path,
+    )
+    yield local_path
+
+
+def test_profile_tests_use_temporary_local_config_path(
+    isolate_local_model_profile_config,
+):
+    assert isolate_local_model_profile_config.parent != (
+        citadelle_memory.CITADELLE_DATA_DIR
+    )
+
+
 def _upload(
     opener,
     base_url: str,

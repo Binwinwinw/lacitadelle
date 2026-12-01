@@ -3383,3 +3383,27 @@ informations sont utiles sans conserver le raisonnement ou le document.
 **Conséquences** : le journal distingue les réponses interrompues, compte les
 caractères de raisonnement et indique la présence d'un document sans stocker
 de texte. La migration n'altère ni les lignes existantes ni les autres tables.
+
+## [2026-12-01] Surcharge locale des profils de modèle (décision #144)
+
+**Contexte** : la décision #140 place les profils par modèle dans le manifeste
+versionné `dev/tools/llamafile_config.json`. Le Décideur souhaite conserver ses
+réglages personnels sans changer ce manifeste ni les valeurs distribuées.
+
+**Décision(s)** :
+1. Lire `llamafile_config.local.json` depuis le dossier de données de
+   l'installation : `citadelle_data/` en source et
+   `<dossier utilisateur>/citadelle_data/` en version gelée.
+2. Fusionner seulement `model_profiles`, par nom de modèle puis par clé.
+   Une valeur locale valide remplace sa valeur par défaut; les assets du
+   manifeste ne sont jamais surchargeables.
+3. Ignorer une clé locale inconnue ou invalide avec un avertissement; accepter
+   un nouveau profil uniquement si ses trois clés reconnues sont valides.
+   Ignorer un fichier local absent; si le fichier ou sa structure est invalide,
+   avertir et utiliser les profils versionnés.
+4. Ne jamais modifier les deux fichiers de configuration au chargement.
+   Le bootstrap continue de lire le seul manifeste versionné.
+
+**Conséquences** : les préférences locales sont persistées hors du manifeste,
+ignorées par Git et exclues de l'archive source-only avec le répertoire
+`citadelle_data/`. Les valeurs par défaut distribuées restent inchangées.
