@@ -2729,3 +2729,13 @@ Aucun code, DB ou whitelist modifié dans ce GO.
 **Impact** : documentation seulement; commit local dont le parent est `953428e`; `origin/main` local reste à `953428e`, aucun push. `system.txt` inchangé (1 690 octets; SHA-256 `29dc4add…c74`).
 
 **Décisions ouvertes** : alignement d'OBJECTIF.md et ETAT-PROJET.md; `tools_list` non autorisé, sans conception arrêtée; sens de `thinking_toggle` inconnu.
+
+## [2026-12-06] GO DEV-DOC-TRAILER-CONVENTION-V1 — convention du trailer
+
+**Commit** : `bc7549e`
+
+**Fichiers modifiés** : `AGENTS.md`.
+
+**Raison** : ajout documentaire de la convention acceptée du trailer `Co-authored-by` des assistants de l'IDE.
+
+**Impact** : commit local, parent `26f5b11`; `origin/main` local reste à `953428e`, aucun push. `system.txt` inchangé (1 690 octets; SHA-256 `29dc4add…c74`).
