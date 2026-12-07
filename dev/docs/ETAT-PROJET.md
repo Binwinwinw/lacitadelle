@@ -156,3 +156,129 @@ croiser le périmètre dans [OBJECTIF.md](./OBJECTIF.md), l'implémentation dans
 [.memory/decisions.md](../../.memory/decisions.md), les tâches dans
 [TODO.md](../../TODO.md) et les derniers événements dans
 [JOURNALDEBORD.md](./JOURNALDEBORD.md).
+
+## Modèle, contexte et profils : constats mesurés (2026-12-06)
+
+Statuts : fait (confirmé par le code ou la configuration), estimation
+(valeur documentaire non vérifiée à l'exécution) et inconnu (non établi dans
+le périmètre). Vérification en lecture seule; aucun test, workflow ou runtime
+n'a été exécuté.
+
+### Modèles
+
+- **Fait** : Qwen3-4B-Q4_K_M.gguf est le modèle par défaut et de repli.
+  Ornith-1.5-9B-Q4_K_M.gguf est choisi par le lanceur seulement si son fichier
+  existe et figure dans `allowed_models`
+  (`dev/tools/lancer.py:46-49,67-96`;
+  `dev/tools/model_health.py:19-28,54-90`).
+- **Fait** : en mode empaqueté, le lanceur appelle `bootstrap.main()` si le
+  runtime ou le modèle par défaut est absent
+  (`dev/tools/lancer.py:294-303`). Le téléchargement depuis la configuration
+  versionnée et l'absence de téléchargement d'Ornith ne sont pas établis ici.
+- **Décision du propriétaire** : Ornith reste le modèle retenu après l'essai
+  rapporté d'environ vingt modèles; cette décision n'est pas déduite du code.
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  le modèle actif rapporté par `GET /v1/models` était
+  Ornith-1.5-9B-Q4_K_M.gguf. Cela ne décrit pas nécessairement l'état actuel.
+
+### Rollback
+
+- **Fait — aucun chemin courant persistant valide (absent ou cible non fichier)** :
+  le lanceur sélectionne directement le modèle par défaut, sans rollback
+  (`dev/tools/lancer.py:178-187`; `dev/tools/model_health.py:134-139`).
+- **Fait — chemin courant persistant existant, mais miroir absent, invalide
+  ou non autorisé** : le lanceur tente de restaurer le modèle précédent; s'il
+  n'est pas utilisable, il choisit le défaut
+  (`dev/tools/lancer.py:188-214`; `dev/tools/model_health.py:151-180`).
+- **Fait — contrôle d'identité après disponibilité** : un échec de la
+  vérification via `/v1/models` déclenche une tentative de restauration de la
+  sélection précédente, puis le lanceur sort et demande une relance; il ne
+  redémarre pas automatiquement (`dev/tools/lancer.py:321-341`;
+  `dev/tools/model_health.py:92-132,151-180,258-260`).
+- **Fait — timeout ou arrêt pendant l'attente** : le lanceur signale l'erreur
+  avant d'atteindre le contrôle d'identité; aucun appel explicite au rollback
+  n'est fait dans ce chemin (`dev/tools/lancer.py:245-264,321-341`).
+- **Fait — panne après démarrage réussi** : la surveillance signale l'arrêt
+  du serveur ou du proxy sans appeler explicitement le rollback
+  (`dev/tools/lancer.py:395-398`).
+
+### Contexte du serveur
+
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  `n_ctx` runtime = 24064 pour Ornith (`GET /props`).
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  la commande du serveur utilisait `-m Ornith-1.5-9B-Q4_K_M.gguf --server
+  --host 127.0.0.1 --port 8080 --nologo --log-timestamps --cors-origins
+  (origine locale)`. Aucune option `-c`, `--ctx-size`, `--ctx`, `-ngl`,
+  `--jinja`, `--grammar`, `--parallel` ou `-np` n'a été relevée.
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  aucun fichier `.args` voisin des dossiers du binaire ou du modèle, ni membre
+  `.args` dans l'index ZIP du binaire, n'a été relevé.
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  les métadonnées du GGUF Ornith rapportaient l'architecture `qwen35`,
+  `context_length=262144`, 33 blocs et un `tokenizer.chat_template` présent.
+- **Estimation (documentaire)** : MODELES-TESTES.md rapporte 40 960 tokens par
+  slot pour Qwen3-4B; cette valeur n'a pas été mesurée à nouveau
+  (`dev/docs/MODELES-TESTES.md:243-251`).
+- **Inconnu** : la source de `n_ctx=24064`. Un calcul interne du runtime reste
+  une hypothèse non prouvée.
+
+### Profils applicatifs
+
+- **Fait** : le profil versionné d'Ornith définit 16 000 tokens de contexte,
+  4 096 tokens de réponse et `thinking_toggle=true`
+  (`dev/tools/llamafile_config.json:33-40`).
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  la surcharge locale d'Ornith contient uniquement `thinking_toggle=false`;
+  elle faisait 79 octets et était ignorée par Git. Son contenu n'a pas été
+  relu dans ce GO.
+- **Fait** : le code fusionne les valeurs locales valides sur le profil
+  versionné (`dev/tools/login_server.py:385-387,452-500`).
+- **Fait** : Qwen3-4B n'a pas de profil dans la configuration versionnée ni
+  dans le relevé local précédent; le code utilise alors les défauts
+  8 000 / 2 048 / `false`
+  (`dev/tools/llamafile_config.json:33-40`;
+  `dev/tools/login_server.py:118-130,503-538`).
+- **Fait** : les budgets de surcharge doivent être des entiers positifs
+  (hors booléens), et `thinking_toggle` un booléen. Une valeur locale invalide
+  est ignorée; le champ versionné reste inchangé. Un profil existant incomplet
+  échoue à la validation; les défauts ne le complètent pas
+  (`dev/tools/login_server.py:400-409,452-500,503-538`).
+- **Inconnu** : l'effet exact de `thinking_toggle`, le chemin frozen et le
+  profil effectivement appliqué à une requête réelle.
+- **Ambiguïté documentaire** : les lignes 53-54 affirment qu'Ornith désactive
+  la réflexion, alors que `thinking_toggle` vaut `true` dans la configuration
+  versionnée et `false` localement. Le sens du champ n'étant pas établi, la
+  cohérence n'est pas établie.
+
+### Chat ordinaire et transmission
+
+- **Fait** : le client web envoie le contenu et l'indicateur de streaming,
+  sans plafond de génération ni taille de contexte
+  (`dev/tools/web/chat.js:526-534`).
+- **Fait** : l'historique du chat ordinaire utilise un budget estimé de 8 000
+  tokens et limite la lecture à 200 messages
+  (`dev/tools/login_server.py:118-130,3335,3382-3385`;
+  `dev/tools/citadelle_memory.py:1185-1208`).
+- **Fait** : l'appel ordinaire au générateur ne passe pas de valeur
+  `max_tokens`; le paramètre est optionnel et vaut `None` par défaut
+  (`dev/tools/login_server.py:2961,3478`).
+- **Fait, côté client** : aucun champ `tools` ou `tool_choice` n'est envoyé
+  par le client web (`dev/tools/web/chat.js:526-534`).
+- **Non vérifié dans ce GO** : le corps HTTP envoyé à llamafile est hors des
+  plages autorisées. Établi par le GO DEV-TOOLS-PLUGIN-INTENT-V1 (rapport
+  antérieur) : `chat.js:534` transmet les messages à
+  `login_server.py:3786-3788` sans `tools` ni `tool_choice`; constat non relu
+  ici.
+
+### Poids du prompt
+
+- **Mesuré (GO de mesure du 2026-12-06, runtime ou fichier non relu dans ce GO)** :
+  le gabarit brut de `system.txt` comptait 419 tokens, dont 30 tokens pour les
+  lignes liées aux outils (sous-ensemble, non additionnel). Le suffixe
+  documentaire comptait 50 tokens, uniquement avec un document joint.
+
+### À décider (hors périmètre)
+
+- L'alignement d'OBJECTIF.md (2026-11-24) sur ETAT-PROJET.md (2026-11-28).
+- `tools_list` reste non autorisé, sans conception arrêtée.
