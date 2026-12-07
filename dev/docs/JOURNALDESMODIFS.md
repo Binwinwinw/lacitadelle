@@ -2717,3 +2717,15 @@ les dettes et améliorations non terminées.
 
 **Impact** : documentation de clôture mise à jour; préflight `331 passed`.
 Aucun code, DB ou whitelist modifié dans ce GO.
+
+## [2026-12-06] GO DEV-DOC-STATE-ENV-V4-COMMIT — constats modèle, contexte et profils
+
+**Commit** : `d4e3699`
+
+**Fichiers modifiés** : `dev/docs/ETAT-PROJET.md`.
+
+**Raison** : ajouter une section d'état sur les modèles, le rollback, le contexte du serveur, les profils applicatifs, le chat ordinaire, les poids du prompt et les zones inconnues.
+
+**Impact** : documentation seulement; commit local dont le parent est `953428e`; `origin/main` local reste à `953428e`, aucun push. `system.txt` inchangé (1 690 octets; SHA-256 `29dc4add…c74`).
+
+**Décisions ouvertes** : alignement d'OBJECTIF.md et ETAT-PROJET.md; `tools_list` non autorisé, sans conception arrêtée; sens de `thinking_toggle` inconnu.
