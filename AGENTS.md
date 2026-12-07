@@ -176,6 +176,13 @@ En cas de changement d'une règle, mettre à jour les deux.
    précédent, créer un NOUVEAU commit, pas un amend. Toute violation
    de cette règle doit être signalée immédiatement au décideur.
 
+**Trailer de co-création (convention acceptée par le propriétaire)** :
+
+- Les assistants de l'IDE ajoutent automatiquement un trailer `Co-authored-by` aux commits qu'ils créent. Le propriétaire utilise plusieurs outils (Copilot, Cursor, Antigravity, VS Code) et accepte cette trace.
+- Ne pas retirer ce trailer, ne pas réécrire l'historique pour le supprimer, et ne pas le signaler comme écart.
+- Constat du 2026-12-06 : sur les commits `d4e3699` et `26f5b11`, Git interprète le trailer comme valide (`git interpret-trailers --parse`).
+- Le trailer ne remplace ni l'entrée de journal ni la validation du propriétaire.
+
 ## Workflow attendu
 
 Début de session : lire `AGENTS.md`, `.memory/decisions.md`, `.memory/instructions.md`.
