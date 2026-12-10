@@ -2,6 +2,38 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-09] GO DEV-ALIGN-DOC-V1 — Alignement documentaire après décision #145
+
+**Commit** : `0f0102e`.
+
+**Fichiers modifiés** : `dev/docs/OBJECTIF.md`, `dev/docs/ETAT-PROJET.md`,
+`TODO.md` et `dev/docs/JOURNALDEBORD.md`.
+
+**Raison** : aligner le périmètre et l'état du projet sur AIWorkflow et le
+premier incrément fichiers du chat livrés, après la décision #145.
+
+**Impact** : AIWorkflow et le premier incrément `.md` sont présentés comme
+livrés; le POC Graphify est indiqué KO et Graphify non intégré. La date, le
+dernier compte connu de tests et le compteur de décisions sont actualisés; la
+décision #145 et le push `1299dca..770e5fe` sont consignés. L'écart
+OBJECTIF/ETAT est retiré et les sujets restants clarifiés. Documentation
+uniquement; 49 insertions et 36 suppressions.
+
+## [2026-12-09] GO DEV-CLORE-ROLES-V2 — Clôture du sujet « rôles en cartes »
+
+**Commit** : `770e5fe`.
+
+**Fichiers modifiés** : `.memory/decisions.md`, `TODO.md` et
+`dev/docs/JOURNALDEBORD.md`.
+
+**Raison** : consigner la décision #145 de ne pas implémenter les rôles en
+cartes, la valeur utilisateur étant incertaine au regard du coût de conception.
+
+**Impact** : D2 et D3 sont sans objet; D4 reste ouverte et non bloquante. Le
+push `953428e..1299dca` et le constat sur le `KeyError` du 29 novembre sont
+consignés dans le journal de session; la note Phase 16 de `TODO.md` est
+actualisée. 13 insertions et 1 suppression.
+
 ## [2026-12-01] GO DEV-DOC-LIVE-CLOSE — consignation de la validation réelle
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.
