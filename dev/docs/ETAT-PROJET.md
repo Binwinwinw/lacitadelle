@@ -1,14 +1,15 @@
 # État du projet La Citadelle
 
-**Mis à jour** : 2026-11-28
+**Mis à jour** : 2026-12-09
 
-**Dernier commit de code audité** : `6e8ef08` (audit SQL v12; HEAD observé
-au préflight GO 16-PHASE-CLOSE-FINAL, avant les changements documentaires).
+**Dernier commit de code audité** : `6e8ef08` (audit SQL v12; cette mise à
+jour documentaire ne réalise pas de nouvel audit de code).
 
-Ce point de reprise clôt les livrables centraux AIWorkflow, premier incrément
-Fichiers Chat, audit SQL et V3.1 de la Phase 16. Les autres tâches restent des
-reports actifs; les limites qui n’ont pas été mesurées en live sont signalées.
-Aucun chemin absolu de DB ou de modèle local n’est publié ici.
+Ce point de reprise décrit l'état documenté au 2026-12-09 après la décision
+#145 et le push `1299dca..770e5fe`. Les livrables centraux AIWorkflow, premier
+incrément Fichiers Chat, audit SQL et V3.1 de la Phase 16 restent clôturés. Les
+autres tâches restent des reports actifs; les limites non mesurées en live
+sont signalées. Aucun chemin absolu de DB ou de modèle local n’est publié ici.
 
 ## Résumé
 
@@ -40,16 +41,19 @@ GO, et ne sont pas comparables aux notes sur cinq critères de
 
 ## Tests et décisions
 
-- **Dernière suite complète enregistrée** : `424 passed in 97.98s` au GO
-  DEV-MODEL-PROFILE du 2026-11-28. D3 avait enregistré `418 passed in 108.58s`;
+- **Dernière suite complète enregistrée** : 460 tests au GO
+  DEV-CONFIG-LOCAL-2 du 2026-12-01; non rejouée dans ce GO. D3 avait enregistré
+  `418 passed in 108.58s`;
   D2 `411 passed in 141.68s`; D `409 passed in 112.56s`.
-- **Décisions datées** : 140 entrées, comptées dans
-  [.memory/decisions.md](../../.memory/decisions.md) le 2026-11-28. Le comptage
-  est calculé sur les titres `## [AAAA-MM-JJ]`; les décisions #134 et #135
+- **Décisions datées** : 145 entrées, dernier titre #145 daté du 2026-12-09,
+  comptées dans [.memory/decisions.md](../../.memory/decisions.md). Le
+  comptage est calculé sur les titres `## [AAAA-MM-JJ]`; les décisions #134 et #135
   cadrent les invariants et l’arbitrage fonctionnel; #136 arbitre les
   conditions techniques, #137 autorise la poursuite Windows-first, #138
   arbitre les lots C1–C4, #139 tranche les formats texte POSIX et l’option C
-  de contexte, et #140 définit les profils de génération par modèle.
+  de contexte, et #140 définit les profils de génération par modèle. La
+  décision #145 clôt le sujet des rôles en cartes : D2 et D3 sont sans objet;
+  D4 reste ouverte, non bloquante.
 - **Profil de génération** : Ornith utilise 16 000 tokens de contexte,
   4 096 tokens de réponse et désactive la réflexion en chat documentaire.
   Les modèles sans profil conservent le budget et le plafond historiques.
@@ -76,19 +80,18 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   répertoires du projet et le workflow SQL n'accepte que `SELECT`
   ([workflow_runner.py](../tools/workflow_runner.py#L23),
   [ARCHITECTURE.md](./ARCHITECTURE.md#L269)).
-- Le statut de périmètre reste contradictoire : [OBJECTIF.md](./OBJECTIF.md#L60)
-  place AIWorkflow en proposition V4 conditionnelle au POC Graphify, tandis que
-  le [BACKLOG.md](./BACKLOG.md#L691) indique que le POC Graphify est KO et
-  l'implémentation Python AIWorkflow livrée. Graphify n'est pas intégré; ne pas
-  présenter la proposition Graphify comme une fonctionnalité disponible.
+- AIWorkflow est livré en Phase 16; le POC Graphify est KO et Graphify n'est
+  pas intégré. L'alignement avec [OBJECTIF.md](./OBJECTIF.md) ne présente donc
+  plus Graphify comme une fonctionnalité livrée.
 - Le premier incrément de fichiers du chat accepte un `.md` attaché à une
   conversation, conserve le texte extrait par propriétaire et permet le suivi
   après rechargement. Les limites de contexte sont estimées; aucun benchmark
   ni test live de modèle n’a été exécuté dans le GO 25
   ([SPEC-FICHIERS-CHAT.md](./SPEC-FICHIERS-CHAT.md),
   [décision #129](../../.memory/decisions.md#L2941)). Le test live a ensuite
-  vérifié le parcours et les limites. La clôture finale des livrables centraux
-  est consignée par la décision #132; les autres tâches restent des reports.
+  vérifié le parcours et les limites. Le premier incrément `.md` est livré et
+  sa clôture est consignée par la décision #132; les formats supplémentaires
+  restent dans 16-MULTIFORMAT.
 - `16-MULTIFORMAT` reste ouvert après arbitrages A/B et décisions #137–#139.
   C1, D, D2 et D3 sont livrés sous Windows : les capacités authentifiées
   alimentent le bouton et l’attribut `accept`; `user` reçoit `.md`/`.txt`,
@@ -139,14 +142,17 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   Qwen3.5/Qwen3-4B; [TODO.md](../../TODO.md#L92) et le [BACKLOG.md](./BACKLOG.md#L732)
   conservent une migration de whitelist dont les cibles ne correspondent pas
   à l'état SQLite relevé dans ce GO.
-- La frontière produit entre AIWorkflow implémenté et proposition V4 dans
-  [OBJECTIF.md](./OBJECTIF.md#L60) reste à clarifier par décision séparée.
+- L'alignement documentaire AIWorkflow / fichiers du chat dans les documents
+  hors OBJECTIF.md et ETAT-PROJET.md reste à planifier; ces deux documents sont
+  alignés dans la présente mise à jour.
 
 ## Prochaines suites possibles
 
-1. Planifier le nettoyage des dettes Ruff/tokenizer/logs.
-2. Étudier les extensions multiformat (PDF, bureautique, SQL comme texte).
-3. Étudier l’audit de l’acteur authentifié au-delà du propriétaire.
+1. Compléter l'alignement documentaire AIWorkflow / fichiers du chat dans les
+   documents hors OBJECTIF.md et ETAT-PROJET.md.
+2. Réaliser C2–C4 du chantier 16-MULTIFORMAT.
+3. Planifier le nettoyage des dettes Ruff, tokenizer et logs.
+4. Auditer l'acteur authentifié dans l'audit SQL, au-delà du propriétaire.
 
 ## Références de reprise
 

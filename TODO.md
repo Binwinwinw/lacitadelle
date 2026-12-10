@@ -139,8 +139,11 @@ tâche terminée est supprimée ici; sa trace reste dans
 
 ### Suites après clôture finale des livrables Phase 16
 
-**Phase 16** : AIWorkflow, Fichiers Chat, Audit SQL clôturés; le sujet « rôles en cartes » est clos sans implémentation (décision #145; D2/D3 sans objet, D4 ouverte et non bloquante). Tâches restantes :
-voir [PHASE16-RESTE.md](dev/docs/PHASE16-RESTE.md).
+**Phase 16** : AIWorkflow, Fichiers Chat et Audit SQL clôturés. Sujets
+restants : alignement documentaire AIWorkflow / fichiers chat hors
+OBJECTIF/ETAT, C2–C4 multiformat, dette technique (Ruff, tokenizer, logs) et
+audit de l’acteur authentifié. Voir
+[PHASE16-RESTE.md](dev/docs/PHASE16-RESTE.md).
 
 - [ ] **16-MULTIFORMAT** : décisions #135–#139 consignées; C0a Windows validé
   par C0A-3; C0b Linux/macOS reporté, sans résultat présumé. C1, D, D2 et D3

@@ -57,15 +57,14 @@ l'archive.
 - Authentification V3.1 : routes d'administration, HTTPS, CSRF et rate limiting.
 - Authentification V3.2 : multi-admin.
 - V2+ : détection GPU.
-- V4 (proposition conditionnelle au POC Graphify) : orchestrateur AIWorkflow
-  en Python, où le code gère les étapes et le tool calling; Graphify sert
-  d'index de connaissance pour le retrieval structuré de documents et de code.
-  Le périmètre d'intégration production reste à confirmer après le POC.
-- Fichiers du chat (cible V4 proposée) : premier incrément avec un document
-  `.md` par conversation, distinct d'AIWorkflow et de Graphify; règles
-  fonctionnelles validées par la décision #128, choix techniques et première
-  implémentation consignés dans la décision #129. Les formats autres que `.md`
-  restent des évolutions distinctes.
+- AIWorkflow (livré en Phase 16) : orchestration Python où le code gère les
+  étapes des workflows `analyse_md`, `analyse_pdf` et `analyse_sql`. Le POC
+  Graphify est KO; Graphify n'est pas intégré.
+- Fichiers du chat : premier incrément `.md` livré en Phase 16, avec un
+  document par conversation, distinct d'AIWorkflow; règles fonctionnelles
+  validées par la décision #128 et choix techniques et première implémentation
+  consignés par la décision #129. Les formats autres que `.md` restent des
+  évolutions distinctes dans 16-MULTIFORMAT.
 - Pas de tool calling, d'agent PC ni de modification du code C++ de
   llamafile dans le périmètre V3 actuel.
 
@@ -79,3 +78,7 @@ l'archive.
   puis lanceur natif correspondant à Windows, Linux ou macOS.
 - Python est requis pour l'installation et le proxy.
 - L'administration web est reportée en V3.1 ; le multi-admin en V3.2.
+- Décision #145 : ne pas implémenter les rôles en cartes. D2 (rôle actif par
+  session), D3 (mode de stockage), la migration `sessions`, le budget de
+  contexte avec rôle et l'alignement OBJECTIF/ETAT sur les rôles sont sans
+  objet. D4 (devenir d'AIWorkflow) reste ouverte, non bloquante.
