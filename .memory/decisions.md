@@ -3407,3 +3407,14 @@ réglages personnels sans changer ce manifeste ni les valeurs distribuées.
 **Conséquences** : les préférences locales sont persistées hors du manifeste,
 ignorées par Git et exclues de l'archive source-only avec le répertoire
 `citadelle_data/`. Les valeurs par défaut distribuées restent inchangées.
+
+## [2026-12-09] Clôture du sujet « rôles en cartes » — non-implémentation
+
+**Contexte** : Les GO de mesure `DEV-ROLES-MEASURE-V1` et `DEV-DOC-ETAT-V1` ont établi que les rôles en cartes n’ont aucun support documentaire ni schéma de session. Leur valeur utilisateur reste incertaine au regard du coût de conception (migration de `sessions`, cycle de vie et budget de contexte).
+
+**Décision(s)** :
+1. **Décision 145** : ne pas implémenter les rôles en cartes. Motif : valeur utilisateur incertaine, coût de conception disproportionné au regard du besoin exprimé (« l’utilisateur demandera ce qu’il voudra et le modèle fera de son mieux »).
+2. D2 (rôle actif par session) et D3 (mode de stockage) sont sans objet. La migration de `sessions` est sans objet. Le budget de contexte avec rôle ajouté est sans objet; la dette existante reste inchangée et n’est pas aggravée. L’alignement OBJECTIF/ETAT sur les rôles est sans objet.
+3. D4 (devenir d’AIWorkflow) reste ouverte, non bloquante.
+
+**Conséquences** : le sujet « rôles en cartes » est clos, sauf demande explicite ultérieure du propriétaire. Les sujets réels restants, sans engagement de GO, sont l’alignement documentaire AIWorkflow / fichiers chat, C2–C4 multiformat, la dette technique (Ruff, tokenizer, logs) et l’audit de l’acteur authentifié. Le push `953428e..1299dca` et le constat sur le `KeyError` du 29 novembre sont consignés dans l’entrée de session correspondante de `JOURNALDEBORD.md`; la vérification ciblée n’a retrouvé aucune mention de `KeyError` dans le journal de bord pour cette date.

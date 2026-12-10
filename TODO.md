@@ -139,7 +139,7 @@ tâche terminée est supprimée ici; sa trace reste dans
 
 ### Suites après clôture finale des livrables Phase 16
 
-**Phase 16** : AIWorkflow, Fichiers Chat, Audit SQL clôturés. Tâches restantes :
+**Phase 16** : AIWorkflow, Fichiers Chat, Audit SQL clôturés; le sujet « rôles en cartes » est clos sans implémentation (décision #145; D2/D3 sans objet, D4 ouverte et non bloquante). Tâches restantes :
 voir [PHASE16-RESTE.md](dev/docs/PHASE16-RESTE.md).
 
 - [ ] **16-MULTIFORMAT** : décisions #135–#139 consignées; C0a Windows validé
