@@ -2,6 +2,21 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-JOURNALDEBORD-V1 — Consignation des pushes documentaires
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : consigner dans le journal de session les pushes
+`0f0102e..9462c1d` et `9462c1d..7750587`, puis tracer ce commit selon la
+règle 2.
+
+**Impact** : deux lignes de session ajoutées avec sujets, fichiers et
+statistiques; dette de consignation de session résorbée. Documentation
+uniquement; aucun code, test, TODO ou document produit modifié.
+
 ## [2026-12-13] GO DEV-ALIGN-DOC-V2 — Réconciliation des écarts de périmètre
 
 **Commit** : ce commit local; hash vérifiable dans l'historique Git.
