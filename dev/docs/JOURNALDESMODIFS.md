@@ -2,6 +2,20 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-TODO-COCHER-18 — Clôture de l'item règle 18
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `TODO.md`, `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : refléter dans TODO.md la formalisation de la règle 18 et
+consigner le push `2cfbe23..fbe35ac` dans le journal de session.
+
+**Impact** : l'item `16-AGENTS-RULES-18` est coché; aucune tâche n'est ajoutée
+ou supprimée. Le push et ses statistiques sont consignés; documentation
+uniquement, aucun code ni test modifié.
+
 ## [2026-12-13] GO DEV-AGENTS-RULES-18 — Tests associés aux fichiers modifiés
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

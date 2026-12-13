@@ -131,7 +131,7 @@ tâche terminée est supprimée ici; sa trace reste dans
 - [ ] **16-REFACTOR-LOGIN-SERVER** : découper `login_server.py`
   (~2600 lignes) en modules auth, chat, admin, settings et static.
   — Propriétaire : à planifier (maintenabilité).
-- [ ] **16-AGENTS-RULES-18** : formaliser dans AGENTS.md la règle
+- [x] **16-AGENTS-RULES-18** : formaliser dans AGENTS.md la règle
   selon laquelle tout GO qui modifie un fichier testé met à jour son
   test associé. **Effort** : 30 min. **Priorité** : moyenne.
   **Dépendances** : aucune.
