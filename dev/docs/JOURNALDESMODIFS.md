@@ -2,6 +2,24 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-AGENTS-RULES-18 — Tests associés aux fichiers modifiés
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `AGENTS.md`,
+`.github/agents/rules/review-simplify-verif.instructions.md`,
+`.memory/decisions.md`, `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : formaliser l'obligation de maintenir les tests associés aux
+fichiers modifiés par un GO, avec les exceptions et le signalement des
+vérifications empêchées.
+
+**Impact** : règle 18 ajoutée à AGENTS.md et synchronisée dans la règle de
+personnalisation; décision #146 consignée et compteurs AGENTS actualisés.
+Push `10825d8..2cfbe23` ajouté au journal de session. TODO reste non coché;
+aucun code ni test modifié ou exécuté.
+
 ## [2026-12-13] GO DEV-JOURNALDEBORD-V2 — Consignation des pushes V1/V2
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

@@ -13,6 +13,17 @@ Discipline **obligatoire** pour toute **nouvelle fonctionnalité** (pas pour un 
 2. **Simplify** — appliquer la version la plus simple qui conserve le comportement attendu ; diff minimal ; pas de refactor opportuniste hors périmètre.
 3. **Verif** — tests ciblés, smoke checks, imports, validations runtime utiles ; confirmer explicitement si c'est sain ou non.
 
+## Tests associés aux fichiers modifiés
+
+À chaque modification d'un fichier couvert par un test automatisé, mettre à
+jour le ou les tests associés dans le même GO afin qu'ils reflètent le contrat
+résultant, puis exécuter les tests ciblés. Si le changement introduit un
+comportement non couvert, créer le test associé dans le même GO. Une
+modification limitée à la documentation ou aux commentaires sans effet
+comportemental ne nécessite pas de test. Si le périmètre du GO empêche la mise
+à jour ou l'exécution d'un test nécessaire, le signaler et demander un GO
+distinct; ne pas présenter la vérification comme faite.
+
 **Interdit :** coder → supposer → passer à autre chose.
 
 **Ne jamais** commencer une nouvelle feature directement par du code.

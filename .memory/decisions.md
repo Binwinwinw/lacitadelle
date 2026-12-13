@@ -3418,3 +3418,24 @@ ignorées par Git et exclues de l'archive source-only avec le répertoire
 3. D4 (devenir d’AIWorkflow) reste ouverte, non bloquante.
 
 **Conséquences** : le sujet « rôles en cartes » est clos, sauf demande explicite ultérieure du propriétaire. Les sujets réels restants, sans engagement de GO, sont l’alignement documentaire AIWorkflow / fichiers chat, C2–C4 multiformat, la dette technique (Ruff, tokenizer, logs) et l’audit de l’acteur authentifié. Le push `953428e..1299dca` et le constat sur le `KeyError` du 29 novembre sont consignés dans l’entrée de session correspondante de `JOURNALDEBORD.md`; la vérification ciblée n’a retrouvé aucune mention de `KeyError` dans le journal de bord pour cette date.
+
+## [2026-12-13] Règle 18 — Tests associés aux fichiers modifiés
+
+**Contexte** : l'item `16-AGENTS-RULES-18` de TODO.md demande de formaliser
+l'obligation de maintenir les tests associés aux fichiers modifiés par un GO.
+
+**Décision(s)** :
+1. À chaque modification d'un fichier couvert par un test automatisé, mettre
+   à jour le ou les tests associés dans le même GO afin qu'ils reflètent le
+   contrat résultant, puis exécuter les tests ciblés.
+2. Si le changement introduit un comportement non couvert, créer le test
+   associé dans le même GO. Une modification limitée à la documentation ou
+   aux commentaires sans effet comportemental ne nécessite pas de test.
+3. Si le périmètre du GO empêche la mise à jour ou l'exécution d'un test
+   nécessaire, le signaler et demander un GO distinct; ne pas présenter la
+   vérification comme faite.
+
+**Conséquences** : la règle 18 est ajoutée à AGENTS.md et synchronisée dans
+`.github/agents/rules/review-simplify-verif.instructions.md`. Les compteurs
+d'AGENTS.md indiquent désormais 146 décisions. L'item TODO reste non coché dans
+ce GO; aucun comportement produit n'est modifié.
