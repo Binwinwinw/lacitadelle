@@ -4,7 +4,7 @@
 tâche terminée est supprimée ici; sa trace reste dans
 `dev/docs/JOURNALDESMODIFS.md` et `dev/docs/JOURNALDEBORD.md`.
 
-**Dernière mise à jour** : 2026-12-01.
+**Dernière mise à jour** : 2026-12-13.
 
 ## Actif
 
@@ -69,6 +69,8 @@ tâche terminée est supprimée ici; sa trace reste dans
 - [ ] **14-PERSONA-NEXXUS-V2** : implémenter les outils de lecture de fichiers
   avec la politique `security_files.py` (V1 = classification uniquement). —
   Propriétaire : à planifier.
+  Arbitrage produit en attente : voir `OBJECTIF.md`, §6, et
+  `ETAT-PROJET.md`, « Fonctions livrées, propositions et limites ».
 - [ ] **16-CHAT-CONTEXT-STRATEGY** — MAX_CONTEXT_TOKENS + troncature par
   paire user/assistant. — Propriétaire : à planifier.
 
@@ -83,6 +85,9 @@ tâche terminée est supprimée ici; sa trace reste dans
 - [ ] **16-FEATURE-AUTO-MODEL-SELECTION** : détection du matériel au
   premier lancement et sélection Qwen3.5-9B si ≥ 8 Go VRAM, Qwen3-4B
   sinon. — Propriétaire : à planifier (V3, après UX).
+  Statut à revalider : la proposition et sa concordance avec l'état SQLite
+  n'ont pas été revalidées depuis le relevé signalé dans `ETAT-PROJET.md`,
+  « Écarts documentaires restant à traiter ».
 - [ ] **16-FEATURE-RESPONSE-TIME** : validation manuelle de l'affichage
   discret de la durée sous chaque réponse du chat. — Propriétaire :
   Décideur.
@@ -95,6 +100,8 @@ tâche terminée est supprimée ici; sa trace reste dans
   Mistral-Nemo-12B et Gemma-2-9B de `allowed_models`. Garder Ornith
   (champion), Llama-3.1-8B (tool calling), Qwen3.5-9B (challenger) et les
   Qwen3 non testés. — Propriétaire : à planifier.
+  État SQLite et nécessité de la migration à revalider avant action; voir
+  le signalement dans `ETAT-PROJET.md`, « Écarts documentaires restant à traiter ».
 - [ ] **16-CHAT-RAG-LOCAL** : base de connaissances locale (upload
   documents, recherche BM25, injection dans le prompt). Objectif :
   fiabiliser les faits couverts indépendamment du knowledge cutoff.
@@ -108,6 +115,8 @@ tâche terminée est supprimée ici; sa trace reste dans
   **Dépendances** : choisir le fournisseur/API; validation explicite du
   compromis avec la promesse offline.
   — Propriétaire : à planifier.
+  Arbitrage produit en attente : voir `OBJECTIF.md`, §3, et
+  `ETAT-PROJET.md`, « Fonctions livrées, propositions et limites ».
 
 ### Qualité et dette
 

@@ -2,6 +2,21 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-TODO-REFRESH-V1 — Rafraîchissement ciblé de TODO.md
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `TODO.md` et `dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : refléter les signalements documentaires des GO V1/V2 dans les
+items concernés, sans arbitrer les propositions produit.
+
+**Impact** : date actualisée; items #20/#30 renvoient aux arbitrages en attente
+et #24/#28 indiquent que l'état SQLite reste à revalider. Aucun item ajouté
+ou supprimé. TODO ne contient pas de registre de push; la consignation du push
+`7750587..056f338` est reportée au prochain GO de session. Aucun code, test,
+document produit ou base modifié.
+
 ## [2026-12-13] GO DEV-JOURNALDEBORD-V1 — Consignation des pushes documentaires
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
