@@ -2,6 +2,22 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-JOURNALDEBORD-V2 — Consignation des pushes V1/V2
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : consigner dans le journal de session les pushes
+`7750587..056f338` et `056f338..10825d8`, puis tracer ce commit selon la
+règle 2.
+
+**Impact** : deux lignes chronologiques ajoutées pour les commits 056f338 et
+10825d8; les statistiques des commits et la prochaine consignation sont
+indiquées. Documentation seulement; aucun code, test, TODO ou document produit
+modifié.
+
 ## [2026-12-13] GO DEV-TODO-REFRESH-V1 — Rafraîchissement ciblé de TODO.md
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
