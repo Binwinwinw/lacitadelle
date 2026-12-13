@@ -15,8 +15,10 @@ Elle prend en charge Windows, Linux et macOS. L'utilisateur l'extrait, lance
 `install.command`/`lancer.command` selon son OS. Le navigateur ouvre le
 webchat sur `http://localhost:8081`.
 
-La release GitHub `v0.1.0` a été supprimée. La nouvelle release
-`v3-distribution` est prévue après la Phase 7E-Lot3.
+La release GitHub `v0.1.0` a été supprimée. La release GitHub
+`v3-distribution` existe pour l'archive source-only. TODO.md prévoit
+distinctement la publication de `v3.1.0`, avec l'EXE Windows et l'archive
+source-only, après validation du Décideur.
 
 ## 2. Public cible
 
@@ -31,6 +33,8 @@ Réseau requis après installation : NON ; les services communiquent en local.
 Parcours d'installation automatisé : Windows 10+, Linux et macOS avec Python
 3.10+ et les wrappers natifs `.bat`, `.sh` et `.command`. Le runtime upstream
 est un asset thin universel unique; les destinations sont adaptées à chaque OS.
+L'accès web contrôlé mentionné comme option dans TODO.md reste non arbitré; il
+ne modifie pas la promesse de fonctionnement hors ligne après installation.
 
 ## 4. Rapport à llamafile upstream (mozilla-ai/llamafile)
 
@@ -67,6 +71,9 @@ l'archive.
   évolutions distinctes dans 16-MULTIFORMAT.
 - Pas de tool calling, d'agent PC ni de modification du code C++ de
   llamafile dans le périmètre V3 actuel.
+- La compatibilité de la proposition 14-PERSONA-NEXXUS-V2 de TODO.md (outils
+  de lecture de fichiers) avec ces non-objectifs et sa version cible restent à
+  arbitrer; elle n'est pas déclarée livrée.
 
 ## 7. Décisions dérivées
 

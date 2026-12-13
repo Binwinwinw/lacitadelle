@@ -119,10 +119,15 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   indéterminée (décisions #131–#132).
 - Le chat général n'a pas de base RAG personnalisée ni d'accès web déclaré
   livré; un document attaché à une conversation ne constitue pas une
-  bibliothèque générale. L'accès web figure encore comme proposition dans
-  [TODO.md](../../TODO.md#L96) et [TODO.md](../../TODO.md#L102). Le retrieval
-  FTS5 d'AIWorkflow est limité à ses workflows documentaires et ne constitue
-  pas une base de connaissances générale du chat.
+  bibliothèque générale. Le retrieval FTS5 d'AIWorkflow est limité à ses
+  workflows documentaires et ne constitue pas une base de connaissances
+  générale du chat. L'accès web contrôlé de
+  [TODO.md](../../TODO.md#L104) reste une proposition non arbitrée; il ne
+  modifie pas la promesse hors ligne après installation d'OBJECTIF.md.
+- La proposition 14-PERSONA-NEXXUS-V2 de
+  [TODO.md](../../TODO.md#L69) porte sur des outils de lecture de fichiers;
+  sa compatibilité avec les non-objectifs V3 d'OBJECTIF.md et sa version cible
+  restent à arbitrer. Elle n'est pas déclarée livrée.
 - Le serveur Python est mono-thread; la charge concurrente n'est pas validée.
   La mise en production derrière Caddy reste une préparation, pas un
   déploiement constaté ([README.md](../../README.md),
@@ -138,10 +143,13 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
 - [JOURNALDESMODIFS.md](./JOURNALDESMODIFS.md) conserve des entrées historiques
   où le hash de livraison se résout par `git log`; les entrées de bilan citent
   le commit de référence observé au préflight.
-- [TODO.md](../../TODO.md#L84) décrit encore une sélection automatique matérielle
-  Qwen3.5/Qwen3-4B; [TODO.md](../../TODO.md#L92) et le [BACKLOG.md](./BACKLOG.md#L732)
-  conservent une migration de whitelist dont les cibles ne correspondent pas
-  à l'état SQLite relevé dans ce GO.
+- [TODO.md](../../TODO.md#L83) contient encore la proposition non vérifiée de
+  sélection automatique matérielle Qwen3.5/Qwen3-4B; cette proposition ne
+  décrit pas le comportement actuel du lanceur. [TODO.md](../../TODO.md#L94)
+  et le [BACKLOG.md](./BACKLOG.md#L732) mentionnent un nettoyage de whitelist.
+  Un relevé SQLite antérieur signalait une divergence entre les cibles de ce
+  nettoyage et l'état alors observé; la base n'a pas été relue dans ce GO, donc
+  l'état actuel et la nécessité d'une migration restent à vérifier.
 - L'alignement documentaire AIWorkflow / fichiers du chat dans les documents
   hors OBJECTIF.md et ETAT-PROJET.md reste à planifier; ces deux documents sont
   alignés dans la présente mise à jour.

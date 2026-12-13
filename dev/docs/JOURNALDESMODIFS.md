@@ -2,6 +2,23 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-ALIGN-DOC-V2 — Réconciliation des écarts de périmètre
+
+**Commit** : ce commit local; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/OBJECTIF.md`,
+`dev/docs/ETAT-PROJET.md` et `dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : clarifier les références de release et signaler les propositions
+dont la compatibilité avec les promesses ou non-objectifs du produit reste à
+arbitrer, sans modifier `TODO.md` ni trancher le périmètre.
+
+**Impact** : `v3-distribution` est distinguée de la publication future
+`v3.1.0`. Les items #24 et #28 restent à revalider sans nouvel état SQLite
+affirmé; les propositions #20 et #30 sont signalées sans changer les
+non-objectifs V3 ni la promesse hors ligne. La date de `TODO.md` n'est pas
+actualisée; aucun code, test, base ou comportement produit modifié.
+
 ## [2026-12-09] GO DEV-ALIGN-DOC-V1 — Alignement documentaire après décision #145
 
 **Commit** : `0f0102e`.
