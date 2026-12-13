@@ -2,6 +2,20 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-13] GO DEV-JOURNALDEBORD-V3 — Consignation du push TODO 18
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md` et
+`dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : consigner le push `fbe35ac..b8d38e8` et ajouter l'entrée de
+ce commit conformément à la règle 2.
+
+**Impact** : le journal de session trace le cochage de
+`16-AGENTS-RULES-18`, la plage de push et les statistiques du commit; entrée
+de suivi ajoutée ici. Documentation seulement; aucun code ni test modifié.
+
 ## [2026-12-13] GO DEV-TODO-COCHER-18 — Clôture de l'item règle 18
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
