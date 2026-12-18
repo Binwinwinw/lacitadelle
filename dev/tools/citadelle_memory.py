@@ -337,16 +337,13 @@ def migrate_to_v7(
     db_path: Path | None = None,
     integrated_model_path: Path | None = None,
 ) -> bool:
-    """Initialise la whitelist de première installation avec le GGUF vérifié."""
-    migrate_to_v6(db_path)
-    current_model = get_setting("current_model_path", db_path=db_path)
-    if current_model:
-        try:
-            if Path(current_model).is_file():
-                return False
-        except (OSError, ValueError):
-            pass
+    """Initialise la whitelist de première installation avec le GGUF vérifié.
 
+    Le modèle intégré (Qwen3-4B) est toujours présent dans la whitelist,
+    même si d'autres modèles y figurent déjà, afin que le rollback puisse
+    toujours y revenir.
+    """
+    migrate_to_v6(db_path)
     model_path = integrated_model_path or INTEGRATED_MODEL_GGUF
     if not model_path.is_file():
         return False
@@ -359,6 +356,7 @@ def migrate_to_v7(
         raise ValueError("SHA-256 invalide pour le GGUF intégré.")
 
     raw_models = get_setting("allowed_models", db_path=db_path)
+    models: list[str] = []
     if raw_models is not None:
         try:
             models = json.loads(raw_models)
@@ -366,14 +364,15 @@ def migrate_to_v7(
             raise ValueError("La whitelist de modèles est invalide.") from exc
         if not isinstance(models, list):
             raise ValueError("La whitelist de modèles doit être une liste.")
-        if models:
-            return False
 
-    set_setting(
-        "allowed_models",
-        json.dumps([str(model_path.resolve())]),
-        db_path=db_path,
-    )
+    model_str = str(model_path.resolve())
+    if model_str not in models:
+        models.append(model_str)
+        set_setting(
+            "allowed_models",
+            json.dumps(models),
+            db_path=db_path,
+        )
     return True
 
 

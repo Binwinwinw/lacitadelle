@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 citadelle_memory = importlib.import_module("citadelle_memory")
 login_server = importlib.import_module("login_server")
+static = importlib.import_module("static")
 from _helpers import (
     SESSION_COOKIE_NAME,
     api_test_context,
@@ -52,7 +53,7 @@ def get_sent_cookie(handler) -> str | None:
 
 def test_get_login_serves_static():
     handler = make_handler()
-    with patch.object(login_server, "serve_static") as serve_static:
+    with patch.object(static, "serve_static") as serve_static:
         handle_get_login(handler)
     serve_static.assert_called_once_with(handler, "login.html")
 
@@ -62,7 +63,10 @@ def test_post_login_creates_user():
         db_path = Path(temp_dir) / "test.db"
         citadelle_memory.migrate_to_v3(db_path)
         create_test_user(db_path, "alice", "secret123")
-        with patch.object(login_server, "MEMORY_DB_PATH", db_path):
+        with (
+            patch.object(login_server, "MEMORY_DB_PATH", db_path),
+            patch.object(citadelle_memory, "DB_PATH", db_path),
+        ):
             SESSIONS.clear()
             handler = make_handler(b"username=alice&password=secret123")
             handle_post_login(handler)
@@ -85,7 +89,10 @@ def test_post_login_empty_username():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"
         citadelle_memory.migrate_to_v3(db_path)
-        with patch.object(login_server, "MEMORY_DB_PATH", db_path):
+        with (
+            patch.object(login_server, "MEMORY_DB_PATH", db_path),
+            patch.object(citadelle_memory, "DB_PATH", db_path),
+        ):
             handler = make_handler(b"username=&password=secret123")
             handle_post_login(handler)
             handler.send_response.assert_called_once_with(401)
@@ -96,7 +103,10 @@ def test_post_login_reuses_existing_user():
         db_path = Path(temp_dir) / "test.db"
         citadelle_memory.migrate_to_v3(db_path)
         create_test_user(db_path, "bob", "secret123")
-        with patch.object(login_server, "MEMORY_DB_PATH", db_path):
+        with (
+            patch.object(login_server, "MEMORY_DB_PATH", db_path),
+            patch.object(citadelle_memory, "DB_PATH", db_path),
+        ):
             SESSIONS.clear()
             handle_post_login(make_handler(b"username=bob&password=secret123"))
             assert len(SESSIONS) == 1
@@ -139,7 +149,7 @@ def test_get_index_authenticated():
     SESSIONS.clear()
     token = login_server.create_session_token(42)
     handler = make_handler(cookie=f"{SESSION_COOKIE_NAME}={token}")
-    with patch.object(login_server, "serve_static") as serve_static:
+    with patch.object(static, "serve_static") as serve_static:
         handle_get_index(handler)
     serve_static.assert_called_once_with(handler, "chat.html")
 

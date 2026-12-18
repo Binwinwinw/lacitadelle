@@ -28,7 +28,7 @@ et conserve les données applicatives dans SQLite. Voir [README.md](../../README
 | Modèle distribué | Qwen3-4B Q4_K_M est l'asset GGUF requis au bootstrap; il n'est pas incorporé au binaire llamafile. | [llamafile_config.json](../tools/llamafile_config.json) et [BOOTSTRAP_CONTRACT.md](../tools/BOOTSTRAP_CONTRACT.md). |
 | Modèles locaux autorisés | La whitelist SQLite lue en mode `ro` contient Ornith-1.5-9B, Qwen3.5-9B et le Qwen3-4B intégré. Les trois fichiers existaient lors du relevé. | Mesure de ce GO; les chemins machine-locaux ne sont pas reproduits. |
 | Modèle actif enregistré | `current_model_path` pointe vers Ornith-1.5-9B. `previous_model_path` pointe vers le Qwen3-4B intégré. | Réglages SQLite lus en mode `ro` pendant ce GO. Cela ne prouve pas quel GGUF est actuellement chargé en mémoire. |
-| Défaut / recommandation | Le lanceur choisit Ornith si son fichier est présent et explicitement whitelisté; sinon il retourne au Qwen3-4B intégré. L'API et l'UI exposent cette recommandation sans forcer le chargement. | [lancer.py](../tools/lancer.py#L67), [model_health.py](../tools/model_health.py#L19), [login_server.py](../tools/login_server.py#L726). |
+| Défaut / recommandation | Le lanceur choisit Ornith si son fichier est présent et explicitement whitelisté; sinon il retourne au Qwen3-4B intégré. Ornith est le modèle retenu après tests manuels d'environ vingt modèles par le Décideur (champion, 5/5, voir [MODELES-TESTES.md](./MODELES-TESTES.md)). Qwen3-4B reste le modèle intégré de fallback. L'API et l'UI exposent cette recommandation sans forcer le chargement. | [lancer.py](../tools/lancer.py#L67), [model_health.py](../tools/model_health.py#L19), [login_server.py](../tools/login_server.py#L726). |
 | Modèle effectivement chargé | Non vérifié dans le GO 18. Le GO 17 avait observé Ornith sur `/v1/models` le 2026-11-23; cette observation antérieure ne remplace pas un contrôle live dans le présent GO. | Historique du GO 17; aucun serveur n'a été interrogé ou lancé dans ce GO. |
 
 La batterie stricte rapportée le 2026-11-23 donne Ornith 4/7, Qwen3.5 5/7,
@@ -36,8 +36,12 @@ Granite 3/7 et Qwen3-4B 3/7 dans la reclassification stricte. Une entrée
 antérieure du même journal donne Qwen3-4B à 4/7; les sorties brutes ne sont
 pas archivées dans le dépôt. Ces scores sont historiques, non rejoués dans ce
 GO, et ne sont pas comparables aux notes sur cinq critères de
-[MODELES-TESTES.md](./MODELES-TESTES.md). Sources : [JOURNALDEBORD.md](./JOURNALDEBORD.md#L201),
-[JOURNALDEBORD.md](./JOURNALDEBORD.md#L202) et [decisions.md](../../.memory/decisions.md#L2882).
+[MODELES-TESTES.md](./MODELES-TESTES.md).
+
+Après les tests manuels du Décideur (environ vingt modèles testés), Ornith-1.5-9B
+est le modèle retenu (champion, 5/5), Qwen3.5-9B est co-champion ex-aequo (5/5),
+et Qwen3-4B reste le modèle intégré par défaut/fallback. Ces résultats sont
+consignés dans [MODELES-TESTES.md](./MODELES-TESTES.md).
 
 ## Tests et décisions
 

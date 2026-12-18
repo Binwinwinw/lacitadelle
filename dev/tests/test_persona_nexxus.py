@@ -6,26 +6,26 @@ from unittest.mock import patch
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS_DIR))
 
-import login_server
+import settings
 import security_files
 
-PROMPT_FILE = Path(login_server.PROMPT_FILE)
+PROMPT_FILE = Path(settings.PROMPT_FILE)
 
 
 def test_system_prompt_loaded_and_missing_file_fallback(tmp_path, monkeypatch):
-    prompt = login_server.load_system_prompt("model.gguf", "alice", 12)
+    prompt = settings.load_system_prompt("model.gguf", "alice", 12)
     assert prompt
     assert "Tu es Nexxus" in prompt
 
-    monkeypatch.setattr(login_server, "PROMPT_FILE", tmp_path / "missing.txt")
-    fallback = login_server.load_system_prompt("model.gguf", "alice", 12)
+    monkeypatch.setattr(settings, "PROMPT_FILE", tmp_path / "missing.txt")
+    fallback = settings.load_system_prompt("model.gguf", "alice", 12)
     assert "Tu es Nexxus" in fallback
     assert "model.gguf" in fallback
     assert "alice" in fallback
 
 
 def test_system_prompt_substitutes_model_name():
-    prompt = login_server.load_system_prompt(
+    prompt = settings.load_system_prompt(
         "Qwen3-4B-Q4_K_M.gguf",
         "alice",
         12,
@@ -36,9 +36,9 @@ def test_system_prompt_substitutes_model_name():
 
 
 def test_system_prompt_substitutes_date_username_and_session():
-    with patch.object(login_server, "datetime") as mock_datetime:
+    with patch.object(settings, "datetime") as mock_datetime:
         mock_datetime.now.return_value = datetime(2026, 10, 31, 20, 17)
-        prompt = login_server.load_system_prompt("model.gguf", "alice", 42)
+        prompt = settings.load_system_prompt("model.gguf", "alice", 42)
 
     assert "Date actuelle : 2026-10-31 20:17" in prompt
     assert "Nom de l'utilisateur : alice" in prompt
@@ -47,26 +47,26 @@ def test_system_prompt_substitutes_date_username_and_session():
 
 def test_extract_model_name_from_settings():
     with patch.object(
-        login_server,
+        settings,
         "get_setting",
         return_value="/models/test-model.gguf",
     ):
-        assert login_server.extract_model_name() == "test-model.gguf"
+        assert settings.extract_model_name() == "test-model.gguf"
 
-    with patch.object(login_server, "get_setting", return_value=None):
+    with patch.object(settings, "get_setting", return_value=None):
         with patch.object(
-            login_server,
+            settings,
             "get_recommended_model",
             return_value=None,
         ):
-            assert login_server.extract_model_name() == "Qwen3-4B-Q4_K_M.gguf"
-    with patch.object(login_server, "get_setting", return_value=None):
+            assert settings.extract_model_name() == "Qwen3-4B-Q4_K_M.gguf"
+    with patch.object(settings, "get_setting", return_value=None):
         with patch.object(
-            login_server,
+            settings,
             "get_recommended_model",
             return_value="/models/Ornith-1.5-9B-Q4_K_M.gguf",
         ):
-            assert login_server.extract_model_name() == "Ornith-1.5-9B-Q4_K_M.gguf"
+            assert settings.extract_model_name() == "Ornith-1.5-9B-Q4_K_M.gguf"
 
 
 def test_recommended_model_requires_whitelisted_existing_ornith(
@@ -76,23 +76,23 @@ def test_recommended_model_requires_whitelisted_existing_ornith(
     model_path = tmp_path / "Ornith-1.5-9B-Q4_K_M.gguf"
     model_path.write_bytes(b"ornith model")
     monkeypatch.setattr(
-        login_server,
+        settings,
         "_get_allowed_models",
         lambda: [str(model_path)],
     )
 
-    assert login_server.get_recommended_model() == str(model_path)
+    assert settings.get_recommended_model() == str(model_path)
 
-    monkeypatch.setattr(login_server, "_get_allowed_models", lambda: [])
-    assert login_server.get_recommended_model() is None
+    monkeypatch.setattr(settings, "_get_allowed_models", lambda: [])
+    assert settings.get_recommended_model() is None
 
     monkeypatch.setattr(
-        login_server,
+        settings,
         "_get_allowed_models",
         lambda: [str(model_path)],
     )
     model_path.unlink()
-    assert login_server.get_recommended_model() is None
+    assert settings.get_recommended_model() is None
 
 
 def test_classify_file_public_extensions(tmp_path):

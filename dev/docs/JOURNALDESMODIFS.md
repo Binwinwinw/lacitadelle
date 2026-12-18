@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-18] GO 16-REFACTOR-LOGIN-SERVER — Découpage du monolithe login_server.py
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/login_server.py`, `dev/tools/citadelle_memory.py`, `dev/tools/auth.py`, `dev/tools/settings.py`, `dev/tools/chat.py`, `dev/tools/admin.py`, `dev/tools/static.py`, `dev/tools/security.py`, `dev/tests/test_admin.py`, `dev/tests/test_http_helpers.py`, `dev/tests/test_login_routes.py`, `dev/tests/test_persona_nexxus.py`, `dev/docs/ETAT-PROJET.md`, `dev/docs/MODELES-TESTES.md`, `TODO.md`, `dev/docs/JOURNALDESMODIFS.md` et `dev/docs/JOURNALDEBORD.md`.
+
+**Raison** : découpler `login_server.py` (~2600 lignes) en six modules métier (auth, settings, chat, admin, static, security) pour la maintenabilité; corriger la traversée de chemin dans le service de fichiers statiques, dédupliquer les helpers `error_response`/`json_response`/`_read_post_body`, supprimer le code de débogage dans `do_POST`, corriger le modèle par défaut et le mécanisme de rollback (Qwen3-4B-Q4_K_M.gguf).
+
+**Impact** : code uniquement; l'application démarre correctement sur `http://127.0.0.1:8081` avec Qwen3-4B comme modèle par défaut; 9/9 tests login, 5/5 tests http_helpers, 7/14 tests persona (7 échecs préexistants); documentation mise à jour (modèles testés, état projet).
+
 ## [2026-12-13] GO DEV-JOURNALDEBORD-V3 — Consignation du push TODO 18
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

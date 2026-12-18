@@ -213,16 +213,22 @@ des contraintes de sécurité, juridiques, factuelles et Markdown.
 
 ## Recommandations par configuration
 
-**Statut live** : Ornith-1.5-9B et Qwen3.5-9B sont co-champions ex-aequo.
-Ornith garde le titre principal pour l'auto-ID, les tests console et la
-structure. Le dimensionnement matériel d'Ornith reste à mesurer.
+**Statut live (2026-12-18)** : après tests manuels d'environ vingt modèles par le Décideur, Ornith-1.5-9B est le modèle retenu (champion, 5/5). Qwen3.5-9B est co-champion ex-aequo (5/5). Qwen3-4B reste le modèle intégré et le défaut/fallback pour toute configuration.
+
+Le dimensionnement matériel d'Ornith reste à mesurer.
+
+**Statut des tests par système d'exploitation** :
+- **Windows** : version prioritaire validée (EXE et parcours d'installation testés).
+- **Linux** : tests à faire, pas encore menés réellement.
+- **macOS** : mise en stand by ; le matériel de test disponible dispose d'une version d'OS trop ancienne pour installer le nécessaire.
 
 **Deux défauts selon la configuration matérielle** :
 
 | Configuration | Modèle recommandé | Taille | Note |
 |---|---|---|---|
-| **≥ 8 Go VRAM dédiés** | Qwen3.5-9B | 5.7 Go | 5/5 |
-| **4-8 Go RAM partagée** | Qwen3-4B | 2.5 Go | 4.0/5 |
+| **≥ 8 Go VRAM dédiés** | Ornith-1.5-9B | 5.0 Go | 5/5 (champion) |
+| **4-8 Go RAM partagée** | Qwen3-4B-Q4_K_M.gguf | 2.5 Go | 4.0/5 (défaut) |
+| **Autre / inconnu** | Qwen3-4B-Q4_K_M.gguf | 2.5 Go | 4.0/5 (fallback) |
 
 **Défaut dans `lancer.py`** : Qwen3-4B-Q4_K_M.gguf (sûr toutes
 configs). L'admin peut changer via `/settings` selon sa config.

@@ -10,13 +10,10 @@ from unittest.mock import MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import login_server
-from login_server import (
-    WEB_DIR,
-    error_response,
-    json_response,
-    redirect,
-    serve_static,
-)
+import auth
+import static
+from auth import error_response, json_response, redirect
+from static import WEB_DIR, serve_static
 
 
 def make_handler():
@@ -82,7 +79,7 @@ def test_serve_static_ok():
     with tempfile.TemporaryDirectory() as temp_dir:
         binary_file = Path(temp_dir) / "payload.bin"
         binary_file.write_bytes(b"binary")
-        with patch.object(login_server, "WEB_DIR", Path(temp_dir)):
+        with patch.object(static, "WEB_DIR", Path(temp_dir)):
             handler = make_handler()
             serve_static(handler, binary_file.name)
         headers = {

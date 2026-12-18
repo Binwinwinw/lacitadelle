@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import citadelle_memory
 import login_server
+import admin
 from _helpers import (
     SESSION_COOKIE_NAME,
     api_test_context,
@@ -75,8 +76,8 @@ def admin_test_context():
 def test_get_admin_requires_auth():
     with admin_test_context() as (base_url, opener, _):
         with api_get(opener, base_url, "/admin") as response:
-            assert response.code == 302
-            assert response.headers.get("Location") == "/login"
+            assert response.code == 401
+            assert json.loads(response.read())["error"] == "Non authentifié"
 
 
 def test_get_admin_user_forbidden():
@@ -516,7 +517,7 @@ def test_deactivate_last_admin_forbidden():
             "secret123",
             role="admin",
         )
-        with patch.object(login_server, "require_admin", return_value=admin_id + 1):
+        with patch.object(admin, "require_admin", return_value=admin_id + 1):
             with api_post(
                 opener,
                 base_url,
@@ -787,7 +788,7 @@ def test_demote_other_admin_invalidates_sessions():
 def test_demote_last_admin_forbidden():
     with admin_test_context() as (base_url, opener, db_path):
         admin_id = create_test_user(db_path, "admin", "secret123", role="admin")
-        with patch.object(login_server, "require_admin", return_value=admin_id + 1):
+        with patch.object(admin, "require_admin", return_value=admin_id + 1):
             with api_post(
                 opener,
                 base_url,
@@ -904,7 +905,7 @@ def test_delete_user_ok_cascades_and_revokes_sessions():
 def test_delete_last_admin_forbidden():
     with admin_test_context() as (base_url, opener, db_path):
         admin_id = create_test_user(db_path, "admin", "secret123", role="admin")
-        with patch.object(login_server, "require_admin", return_value=admin_id + 1):
+        with patch.object(admin, "require_admin", return_value=admin_id + 1):
             with api_post(
                 opener,
                 base_url,

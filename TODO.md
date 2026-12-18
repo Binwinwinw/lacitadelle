@@ -4,7 +4,7 @@
 tâche terminée est supprimée ici; sa trace reste dans
 `dev/docs/JOURNALDESMODIFS.md` et `dev/docs/JOURNALDEBORD.md`.
 
-**Dernière mise à jour** : 2026-12-13.
+**Dernière mise à jour** : 2026-12-18.
 
 ## Actif
 
@@ -128,9 +128,6 @@ tâche terminée est supprimée ici; sa trace reste dans
   dans un GO séparé. Priorité : basse. Fichier cible probable :
   `dev/tools/web/admin.html` (tableau whitelist) + CSS. Pas de logique
   métier associée. — Propriétaire : à planifier.
-- [ ] **16-REFACTOR-LOGIN-SERVER** : découper `login_server.py`
-  (~2600 lignes) en modules auth, chat, admin, settings et static.
-  — Propriétaire : à planifier (maintenabilité).
 - [x] **16-AGENTS-RULES-18** : formaliser dans AGENTS.md la règle
   selon laquelle tout GO qui modifie un fichier testé met à jour son
   test associé. **Effort** : 30 min. **Priorité** : moyenne.
