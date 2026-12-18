@@ -109,17 +109,22 @@ def get_chat_upload_capabilities(
 
 
 def _parse_chat_upload(handler: Any) -> tuple[int, str, bytes]:
-    """Extrait session_id et fichier d'une requête multipart bornée."""
+    """Extrait session_id et fichier d'une requête multipart bornée.
+
+    Le corps a déjà été lu par l'orchestrateur (login_server.do_POST) et
+    mis en cache dans handler._post_body ; on le réutilise plutôt que de
+    relire un flux rfile déjà épuisé.
+    """
     content_type = handler.headers.get("Content-Type", "")
     try:
+        content_length = int(handler.headers.get("Content-Length", "0"))
+        body = _read_post_body(handler, content_length)
         message = BytesParser(policy=policy.default).parsebytes(
             (
                 f"Content-Type: {content_type}\r\n"
                 "MIME-Version: 1.0\r\n\r\n"
             ).encode("ascii")
-            + handler.rfile.read(
-                int(handler.headers["Content-Length"])
-            )
+            + body
         )
     except (KeyError, UnicodeEncodeError, ValueError) as exc:
         raise ValueError("Corps multipart invalide.") from exc
@@ -201,10 +206,6 @@ def handle_get_chat_upload_capabilities(handler: Any) -> None:
     if user_id is None:
         error_response(handler, "Non authentifié", HTTPStatus.UNAUTHORIZED)
         return
-    try:
-        user_role = get_user_from_token.__wrapped__  # placeholder, remplacé ci-dessous
-    except AttributeError:
-        user_role = None
     # get_user_role est défini dans settings.py ; import local pour éviter le cycle.
     from settings import get_user_role
 

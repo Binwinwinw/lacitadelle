@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-18] Corrections post-refactor — upload chat, placeholder mort, suppression admin, imports
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/chat.py`, `dev/tools/admin.py`, `dev/tools/login_server.py`
+
+**Raison** : corriger l'upload de document chat dont le corps de requête était déjà consommé par l'orchestrateur (bug fonctionnel H-1), supprimer un placeholder mort dans `get_chat_upload_capabilities` (M-1), aligner `handle_post_api_admin_user_delete` sur les autres routes admin (suppression des messages/sessions, révocation des sessions, M-2), retirer les imports redondants dans `login_server.py` (L-3).
+
+**Impact** : code uniquement; l'upload de document chat fonctionne désormais; suppression d'utilisateur cohérente avec promote/demote/deactivate; syntaxe vérifiée sur les 3 fichiers.
+
 ## [2026-12-18] GO 16-REFACTOR-LOGIN-SERVER — Découpage du monolithe login_server.py
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

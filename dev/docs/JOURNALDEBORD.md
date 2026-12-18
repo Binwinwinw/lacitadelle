@@ -1,3 +1,4 @@
+2026-12-18 — Corrections post-refactor login_server.py : upload de document chat (corps déjà consommé), placeholder mort supprimé, suppression admin alignée sur promote/demote/deactivate, imports redondants retirés. Syntaxe vérifiée sur les 3 fichiers. Commit préparé. Prochaine étape : push et validation finale.
 2026-12-18 — Refactor login_server.py en 6 modules (auth, settings, chat, admin, static, security) terminé; application démarrée avec Qwen3-4B-Q4_K_M.gguf comme modèle par défaut; commit préparé. Prochaine étape : push et validation finale.
 2026-10-17 — Socle documentaire maître et pointeurs agents écrits. Prochaine étape : TODO (à définir par le décideur).
 [2026-10-17] Stratégie Git actée : Option C (main/ ignoré + bootstrap), dépôt distant dès le départ, .gitignore minimal. Prochaine étape : exécution effective de la mise sous Git (git init + .gitignore + dépôt GitHub), sur instruction du décideur.

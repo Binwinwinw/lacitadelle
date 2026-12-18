@@ -1076,6 +1076,12 @@ def handle_post_api_admin_user_delete(handler: Any, user_id: int) -> None:
         )
         citadelle_memory.set_audit_actor(conn, admin_id)
         try:
+            conn.execute(
+                "DELETE FROM messages WHERE session_id IN "
+                "(SELECT id FROM sessions WHERE user_id = ?)",
+                (user_id,),
+            )
+            conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
             conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         finally:
             citadelle_memory.set_audit_actor(conn, None)

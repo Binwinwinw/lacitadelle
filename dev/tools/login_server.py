@@ -242,13 +242,9 @@ from auth import (
 )
 from model_health import CURRENT_MODEL_FILE
 from settings import (
-    _get_allowed_models,
     _get_chat_model_profile,
     _load_model_profile_config,
     _local_model_profile_config_path,
-    extract_model_name,
-    get_recommended_model,
-    load_system_prompt,
 )
 
 __all__ = [
