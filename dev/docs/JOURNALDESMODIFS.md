@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-18] Mise à jour des tests persona nexxus pour le prompt système remanié
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tests/test_persona_nexxus.py`
+
+**Raison** : adapter les 5 tests au nouveau `system.txt` raccourci (l'utilisateur a confirmé que le prompt a été remanié car trop long) — Règle 18 : le test associé est mis à jour dans le même GO.
+
+**Impact** : tests uniquement; 14/14 tests persona passent (étaient 9/14 avant adaptation).
+
 ## [2026-12-18] Corrections post-refactor — upload chat, placeholder mort, suppression admin, imports
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
