@@ -92,6 +92,17 @@ Ne pas copier de vraie base dans cette arborescence et ne pas consigner le mot
 de passe dans un fichier, un log ou un ticket. Si la copie ou le port isolé ne
 peut pas être préparé, reporter le test; ne pas basculer vers la base réelle.
 
+## Échec de la vérification du modèle au démarrage
+
+Si la vérification du modèle échoue avant que La Citadelle soit prête,
+l'application arrête automatiquement le moteur llamafile qu'elle vient de
+démarrer. Cela libère le port 8080 occupé par ce processus.
+
+Après avoir corrigé la cause (modèle manquant ou sélection invalide, par
+exemple), relancer La Citadelle sans avoir à arrêter manuellement llamafile.
+
+Après un démarrage réussi, l'arrêt du proxy laisse le moteur llamafile actif.
+
 ## Limites de concurrence
 
 Serveur mono-thread : une requête lente bloque les suivantes.

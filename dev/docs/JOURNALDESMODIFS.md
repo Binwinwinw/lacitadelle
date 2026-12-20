@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] Runbook — Échec de la vérification du modèle au démarrage
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/RUNBOOK.md` et ce journal.
+
+**Raison** : documenter le correctif `ab71041` : le lanceur arrête le moteur
+qu'il vient de démarrer si l'application n'est pas encore prête.
+
+**Impact** : documentation uniquement; le runbook explique comment relancer
+l'application après correction de la cause. La mise à jour sera incluse dans
+le prochain ZIP utilisateur. Aucun changement de code ni de test.
+
 ## [2026-12-20] Audit Ponytail — décisions et clôture
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
