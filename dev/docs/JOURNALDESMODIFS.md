@@ -2,6 +2,27 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] Audit Ponytail — décisions et clôture
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `.memory/decisions.md`, `AGENTS.md`,
+`dev/docs/JOURNALDEBORD.md` et ce journal.
+
+**Raison** : ajouter la décision « [2026-12-20] Audit Ponytail :
+corrections et suites séparées » dans `.memory/decisions.md`. Elle
+synthétise les sept constats corrigés, reporte les onze échecs préexistants
+au chantier « dette tests » (Q1) et consigne le maintien de l'alias
+orphelin `login_server.run_workflow_by_name` jusqu'à un lot séparé.
+
+**Impact** : documentation uniquement; les trois compteurs d'`AGENTS.md`
+(lignes 16, 57 et 362) passent de 146 à 147, et `JOURNALDEBORD.md`
+consigne la clôture de l'audit. Aucun changement de code ni de test.
+
+**Commits concernés** : `e409df7`, `9904bc0`, `2b3740b`, `d3fe82c`,
+`ab71041` et `2af1c36` pour l'audit; `c80c9cb` pour les modifications
+préexistantes hors audit.
+
 ## [2026-12-20] GO #4.3 — Correction des mocks de l'API workflow
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

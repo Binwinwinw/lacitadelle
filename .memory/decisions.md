@@ -3439,3 +3439,35 @@ l'obligation de maintenir les tests associés aux fichiers modifiés par un GO.
 `.github/agents/rules/review-simplify-verif.instructions.md`. Les compteurs
 d'AGENTS.md indiquent désormais 146 décisions. L'item TODO reste non coché dans
 ce GO; aucun comportement produit n'est modifié.
+
+## [2026-12-20] Audit Ponytail : corrections et suites séparées
+
+**Contexte** : l'audit Ponytail a relevé sept constats. Le rapport d'audit
+et le bilan comparatif du GO #3 ne sont pas versionnés. Les corrections
+sont détaillées dans [le journal des modifications](../dev/docs/JOURNALDESMODIFS.md).
+
+**Décisions** :
+
+- `e409df7` : isoler le miroir du modèle dans les tests E2E.
+- `9904bc0` : réunir les trois lecteurs du corps POST en un seul helper
+  et empêcher le relais llamafile de relire le corps déjà consommé.
+- `2b3740b` : augmenter le plafond JSON à 48 512 octets sans changer la
+  limite de 4 000 caractères du texte.
+- `d3fe82c` : limiter le ZIP utilisateur aux fichiers explicitement autorisés.
+- `ab71041` : arrêter le moteur si le démarrage échoue avant `app_ready`.
+- `2af1c36` : rediriger les mocks de l'API workflow vers
+  `workflow_runner.run_workflow_by_name`.
+- Q1 : traiter les 11 échecs préexistants reproduits au GO #3 dans un
+  chantier « dette tests » séparé.
+- Conserver l'alias `login_server.run_workflow_by_name`, sans appelant
+  identifié hors tests, et reporter sa suppression à un lot séparé.
+
+**Conséquences** : les 60 tests ciblés des six commits d'audit passent en
+copies jetables ; le miroir réel garde la même empreinte. La suite
+complète n'a pas été rejouée au GO #4.3. Cette entrée constitue le commit 7
+de la session (commit 0 = `c80c9cb` préexistant, commits 1–6 = audit
+Ponytail). Le commit `c80c9cb` reste hors audit : il regroupe les
+modifications préexistantes de `test_chat_documents.py` (mocks redirigés
+vers `chat` et `settings`) et de `test_chat_streaming.py` (mocks redirigés
+vers `chat` et `citadelle_memory`), déjà présentes dans le working tree
+avant le début de l'audit Ponytail.
