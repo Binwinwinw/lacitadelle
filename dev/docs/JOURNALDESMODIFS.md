@@ -2,6 +2,23 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] Pause avant GO #6 (dette tests)
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md` et ce journal.
+
+**Raison** : consigner la pause avant la reprise de la dette tests.
+La session laisse neuf commits, sept constats Ponytail corrigés et un
+runbook aligné sur l'arrêt du moteur en cas d'échec au démarrage.
+Le dépôt est propre, le registre compte 147 décisions et
+`dist/.current_model` est intact; le rollback au prochain démarrage réel
+n'a pas été vérifié.
+
+**Impact** : documentation uniquement; aucun changement de code ni de
+test. Le GO #6 reprendra à froid les onze échecs préexistants attribués
+à `4af19f6`.
+
 ## [2026-12-20] Runbook — Échec de la vérification du modèle au démarrage
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
