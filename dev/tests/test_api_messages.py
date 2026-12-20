@@ -7,6 +7,8 @@ import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
@@ -22,13 +24,13 @@ from _helpers import (
 )
 
 
-def api_post_message(opener, base_url, token, session_id, body):
+def api_post_message(opener, base_url, token, session_id, body, *, ensure_ascii=True):
     headers = {"Content-Type": "application/json"}
     if token is not None:
         headers["Cookie"] = f"{SESSION_COOKIE_NAME}={token}"
     request = urllib.request.Request(
         f"{base_url}/api/sessions/{session_id}/messages",
-        data=json.dumps(body).encode("utf-8"),
+        data=json.dumps(body, ensure_ascii=ensure_ascii).encode("utf-8"),
         headers=headers,
         method="POST",
     )
@@ -84,6 +86,35 @@ def test_post_message_ok():
             ("user", "Salut"),
             ("assistant", "Bonjour!"),
         ]
+
+
+@pytest.mark.parametrize(
+    ("body", "ensure_ascii", "status", "error"),
+    [
+        ({"content": "\u754c" * 3000}, False, 201, None),
+        ({"content": "\U0001f600" * 4000}, True, 201, None),
+        ({"content": "a" * 4001}, True, 400, "Contenu trop long (max 4000)"),
+        ({"content": "Salut", "padding": "a" * 48512}, True, 400, "Requête invalide"),
+    ],
+    ids=["utf8-cjk", "escaped-emoji", "too-many-characters", "too-many-bytes"],
+)
+def test_post_message_limits(body, ensure_ascii, status, error):
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = create_session(opener, base_url, token)
+        with patch.object(login_server, "call_llamafile", return_value="Bonjour!") as call:
+            with api_post_message(
+                opener, base_url, token, session_id, body, ensure_ascii=ensure_ascii
+            ) as response:
+                assert response.code == status
+                result = json.load(response)
+
+        if error is None:
+            assert call.call_args.args[0][-1]["content"] == body["content"]
+        else:
+            assert result == {"error": error}
+            call.assert_not_called()
 
 
 def test_post_message_no_auth():

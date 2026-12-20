@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Plafonds distincts pour le texte et le JSON du chat
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/chat.py`, `dev/tests/test_api_messages.py`
+et ce journal.
+
+**Raison** : permettre l'envoi de 4 000 caractères même lorsque leur
+encodage JSON dépasse l'ancien plafond de 8 192 octets.
+
+**Impact** : le corps JSON est limité à 48 512 octets et le texte reste
+limité à 4 000 caractères. Les tests couvrent les deux plafonds.
+
 ## [2026-12-20] GO #4.3 — Lecture du corps HTTP et relais llamafile
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

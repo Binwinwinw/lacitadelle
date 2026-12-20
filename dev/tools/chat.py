@@ -60,6 +60,9 @@ from tokenizer import count_tokens
 
 CHAT_UPLOAD_PLATFORM = sys.platform
 POSIX_CHAT_TEXT_UPLOADS_ENABLED = False
+MAX_CHAT_CHARS = 4000
+# Up to two JSON \uXXXX escapes per character, plus the JSON envelope.
+MAX_CHAT_BODY_BYTES = MAX_CHAT_CHARS * 12 + 512
 MAX_DOCUMENT_CONTEXT_TOKENS = 1_500
 MAX_DOCUMENT_CONTEXT_CHARS = MAX_DOCUMENT_CONTEXT_TOKENS * 4
 MAX_DOCUMENT_PASSAGES = 12
@@ -907,7 +910,7 @@ def handle_post_message(
     except (TypeError, ValueError):
         error_response(handler, "Requête invalide", HTTPStatus.BAD_REQUEST)
         return
-    if content_length <= 0 or content_length > 8192:
+    if content_length <= 0 or content_length > MAX_CHAT_BODY_BYTES:
         error_response(handler, "Requête invalide", HTTPStatus.BAD_REQUEST)
         return
     raw_body = _read_post_body(handler, content_length).decode(
@@ -930,10 +933,10 @@ def handle_post_message(
         error_response(handler, "Champ stream invalide", HTTPStatus.BAD_REQUEST)
         return
     content = content.strip()
-    if len(content) > 4000:
+    if len(content) > MAX_CHAT_CHARS:
         error_response(
             handler,
-            "Contenu trop long (max 4000)",
+            f"Contenu trop long (max {MAX_CHAT_CHARS})",
             HTTPStatus.BAD_REQUEST,
         )
         return
