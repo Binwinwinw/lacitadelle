@@ -199,6 +199,7 @@ def csrf_token_from_request(handler: Any) -> str | None:
 
 
 def _read_post_body(handler: Any, content_length: int) -> bytes:
+    """Lit le corps POST, en réutilisant le buffer déjà lu par le handler."""
     body = getattr(handler, "_post_body", None)
     if isinstance(body, bytes):
         return body

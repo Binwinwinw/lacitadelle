@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """auth : gestion des sessions, cookies et authentification de La Citadelle.
 
-Extrait de login_server.py. Aucun import circulaire : ce module ne dépend
-que de la stdlib et de citadelle_memory.
+Extrait de login_server.py. Dépend de citadelle_memory et de security.
 """
 
 from __future__ import annotations
@@ -28,6 +27,7 @@ from citadelle_memory import (
     hash_password,
     verify_password,
 )
+from security import _read_post_body
 
 SESSION_COOKIE_NAME = "lacitadelle_session"
 SESSION_TTL_SECONDS = 86400
@@ -261,14 +261,6 @@ def error_response(
 
 
 USERNAME_REGEX = re.compile(r"^[A-Za-z0-9_-]{3,50}$")
-
-
-def _read_post_body(handler: Any, content_length: int) -> bytes:
-    """Lit le corps POST, en réutilisant le buffer déjà lu par le handler."""
-    body = getattr(handler, "_post_body", None)
-    if isinstance(body, bytes):
-        return body
-    return handler.rfile.read(content_length)
 
 
 def handle_post_login(handler: Any) -> None:

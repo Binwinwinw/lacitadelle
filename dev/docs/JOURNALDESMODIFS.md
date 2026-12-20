@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Lecture du corps HTTP et relais llamafile
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/admin.py`, `dev/tools/auth.py`,
+`dev/tools/security.py`, `dev/tools/chat.py` et ce journal.
+
+**Raison** : réunir les trois lecteurs du corps POST dans un seul helper
+et faire utiliser au relais llamafile le corps déjà lu par le proxy.
+
+**Impact** : le relais ne relit plus le flux POST lorsque le corps est
+en cache. Les limites du chat restent inchangées dans ce commit.
+
 ## [2026-12-20] GO #4.3 — Isolation du miroir dans les tests E2E
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

@@ -31,7 +31,6 @@ from auth import (
     LoginError,
     HTTP_TIMEOUT,
     MEMORY_DB_PATH,
-    _read_post_body,
     error_response,
     get_active_username,
     get_authenticated_user_id,
@@ -49,7 +48,7 @@ from nodes.extract_text import (
     extract_markdown_document,
 )
 from nodes.index_fts5 import index_fts5, search_fts5
-from security import rate_limit_remaining, rate_limit_response
+from security import _read_post_body, rate_limit_remaining, rate_limit_response
 from settings import (
     ChatModelProfile,
     DEFAULT_CHAT_MODEL_PROFILE,
@@ -1210,7 +1209,7 @@ def proxy_llamafile(
             )
             return
         content_length = int(handler.headers.get("Content-Length", "0"))
-        data = handler.rfile.read(content_length)
+        data = _read_post_body(handler, content_length)
         headers["Content-Type"] = "application/json"
         retry_after = rate_limit_remaining(
             handler,

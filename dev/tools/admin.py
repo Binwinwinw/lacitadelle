@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """admin : routes d'administration pour La Citadelle.
 
-Extrait de login_server.py. Dépend de auth (sécurité/sessions), settings
+Extrait de login_server.py. Dépend de auth (sessions), security, settings
 (modèle), citadelle_memory (base de données), diagnostic et model_health.
 """
 
@@ -47,6 +47,7 @@ from diagnostic import (
     get_runtime_status,
 )
 import model_health
+from security import _read_post_body
 from settings import (
     _get_allowed_models,
     _normalized_model_path,
@@ -1226,10 +1227,3 @@ def handle_post_api_admin_user_activate(handler: Any, user_id: int) -> None:
         conn.close()
 
     json_response(handler, {"message": "Utilisateur réactivé"})
-
-
-def _read_post_body(handler: Any, content_length: int) -> bytes:
-    body = getattr(handler, "_post_body", None)
-    if isinstance(body, bytes):
-        return body
-    return handler.rfile.read(content_length)
