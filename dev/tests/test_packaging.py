@@ -5,7 +5,46 @@ from unittest.mock import patch
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS_DIR))
 
+import creer_archive
 import paths
+
+
+def test_archive_excludes_unlisted_local_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
+    for name in creer_archive.ROOT_WRAPPERS:
+        (tmp_path / name).touch()
+    unlisted = {
+        "local_socle.txt",
+        ".memory/secret.md",
+        "dev/tools/local.py",
+        "dev/tests/local.py",
+        "dev/tools/tests/local.py",
+    }
+    for name in unlisted:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+
+    assert unlisted.isdisjoint(name for _, name in creer_archive.collect_files())
+
+
+def test_archive_excludes_repository_map():
+    assert "dev/docs/CARTE-DEPOT.md" not in {
+        name for _, name in creer_archive.collect_files()
+    }
+
+
+def test_archive_includes_only_approved_documents():
+    assert {
+        name for _, name in creer_archive.collect_files()
+        if name.startswith("dev/docs/")
+    } == {
+        "dev/docs/ARCHITECTURE.md",
+        "dev/docs/BACKLOG.md",
+        "dev/docs/ETAT-PROJET.md",
+        "dev/docs/MODELES-TESTES.md",
+        "dev/docs/RUNBOOK.md",
+    }
 
 
 def test_get_user_data_dir_windows(tmp_path):

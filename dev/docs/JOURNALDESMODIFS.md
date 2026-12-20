@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Liste blanche pour le ZIP utilisateur
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/creer_archive.py`,
+`dev/tests/test_packaging.py` et ce journal.
+
+**Raison** : distribuer uniquement les fichiers explicitement prévus
+pour l'utilisateur, au lieu de parcourir tout le dépôt.
+
+**Impact** : le ZIP exclut les fichiers internes et les ajouts locaux
+non listés; les tests vérifient les inclusions et exclusions attendues.
+
 ## [2026-12-20] GO #4.3 — Plafonds distincts pour le texte et le JSON du chat
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
