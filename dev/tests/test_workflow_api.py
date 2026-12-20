@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-login_server = importlib.import_module("login_server")
+workflow_runner = importlib.import_module("workflow_runner")
 from _helpers import api_post, api_test_context, create_test_user, login_as
 
 
@@ -33,7 +33,7 @@ def test_post_workflow_run_returns_response_for_admin():
             "metadata": {"workflow": "analyse_md"},
         }
         with patch.object(
-            login_server,
+            workflow_runner,
             "run_workflow_by_name",
             return_value=expected,
         ) as run_workflow:
@@ -109,7 +109,7 @@ def test_post_workflow_run_internal_error_returns_500():
     with api_test_context() as (base_url, opener, db_path):
         token = _admin(opener, base_url, db_path)
         with patch.object(
-            login_server,
+            workflow_runner,
             "run_workflow_by_name",
             side_effect=RuntimeError("internal detail"),
         ):
@@ -147,7 +147,7 @@ def test_post_workflow_run_dispatches_extended_workflows(
             "metadata": {"workflow": workflow_name},
         }
         with patch.object(
-            login_server,
+            workflow_runner,
             "run_workflow_by_name",
             return_value=expected,
         ) as run_workflow:

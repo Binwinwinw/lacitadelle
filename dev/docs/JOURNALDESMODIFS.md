@@ -2,6 +2,17 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Correction des mocks de l'API workflow
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tests/test_workflow_api.py` et ce journal.
+
+**Raison** : remplacer le mock de l'ancien alias de `login_server` par
+un mock de `workflow_runner.run_workflow_by_name`, appelé par l'API.
+
+**Impact** : tests uniquement; l'alias de `login_server` reste en place.
+
 ## [2026-12-20] GO #4.3 — Arrêt du moteur après un échec au démarrage
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
