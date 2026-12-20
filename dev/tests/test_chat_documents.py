@@ -16,6 +16,8 @@ sys.path.insert(0, str(TESTS_DIR.parent / "tools"))
 
 citadelle_memory = importlib.import_module("citadelle_memory")
 login_server = importlib.import_module("login_server")
+chat = importlib.import_module("chat")
+settings = importlib.import_module("settings")
 extract_text = importlib.import_module("nodes.extract_text")
 test_helpers = importlib.import_module("_helpers")
 SESSION_COOKIE_NAME = test_helpers.SESSION_COOKIE_NAME
@@ -149,7 +151,7 @@ def test_ornith_chat_profile_is_loaded_from_configuration(
             },
         },
     )
-    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+    monkeypatch.setattr(settings, "MODEL_PROFILE_CONFIG_PATH", profile_config)
 
     profile = login_server._get_chat_model_profile(
         "Ornith-1.5-9B-Q4_K_M.gguf"
@@ -169,7 +171,7 @@ def test_model_without_profile_uses_legacy_chat_defaults(
         json.dumps({"version": "0.10.6", "assets": {}}),
         encoding="utf-8",
     )
-    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+    monkeypatch.setattr(settings, "MODEL_PROFILE_CONFIG_PATH", profile_config)
 
     profile = login_server._get_chat_model_profile("unconfigured.gguf")
 
@@ -332,7 +334,7 @@ def test_upload_followup_and_reload_reuse_the_conversation_document(
             },
         },
     )
-    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+    monkeypatch.setattr(settings, "MODEL_PROFILE_CONFIG_PATH", profile_config)
 
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
@@ -355,9 +357,14 @@ def test_upload_followup_and_reload_reuse_the_conversation_document(
 
         with (
             patch.object(
-                login_server,
+                chat,
                 "extract_model_name",
                 return_value="Ornith-1.5-9B-Q4_K_M.gguf",
+            ),
+            patch.object(
+                settings,
+                "MODEL_PROFILE_CONFIG_PATH",
+                profile_config,
             ),
             patch.object(
                 login_server,
@@ -492,11 +499,11 @@ def test_chat_upload_capabilities_are_role_and_platform_scoped(
 
 
 def test_posix_text_capabilities_require_explicit_enablement(monkeypatch):
-    monkeypatch.setattr(login_server, "POSIX_CHAT_TEXT_UPLOADS_ENABLED", False)
+    monkeypatch.setattr(chat, "POSIX_CHAT_TEXT_UPLOADS_ENABLED", False)
     assert login_server.get_chat_upload_capabilities("admin", "linux") == [".md"]
     assert login_server.get_chat_upload_capabilities("admin", "darwin") == [".md"]
 
-    monkeypatch.setattr(login_server, "POSIX_CHAT_TEXT_UPLOADS_ENABLED", True)
+    monkeypatch.setattr(chat, "POSIX_CHAT_TEXT_UPLOADS_ENABLED", True)
     assert login_server.get_chat_upload_capabilities(
         "user",
         "linux",
@@ -510,7 +517,7 @@ def test_posix_text_capabilities_require_explicit_enablement(monkeypatch):
 def test_chat_upload_capabilities_api_is_authenticated_and_role_scoped(
     monkeypatch,
 ):
-    monkeypatch.setattr(login_server, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
 
@@ -551,7 +558,7 @@ def test_chat_upload_capabilities_api_is_authenticated_and_role_scoped(
 
 
 def test_upload_refuses_extensions_disabled_for_simulated_platform(monkeypatch):
-    monkeypatch.setattr(login_server, "CHAT_UPLOAD_PLATFORM", "linux")
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "linux")
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
         credential = "alice"
@@ -958,7 +965,7 @@ def test_document_profile_without_thinking_toggle_omits_template_kwargs(
         }),
         encoding="utf-8",
     )
-    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+    monkeypatch.setattr(settings, "MODEL_PROFILE_CONFIG_PATH", profile_config)
 
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
@@ -1016,7 +1023,7 @@ def test_document_profile_applies_to_streaming_requests(
             },
         },
     )
-    monkeypatch.setattr(login_server, "MODEL_PROFILE_CONFIG_PATH", profile_config)
+    monkeypatch.setattr(settings, "MODEL_PROFILE_CONFIG_PATH", profile_config)
 
     with api_test_context() as (base_url, opener, db_path):
         citadelle_memory.migrate_to_v11(db_path)
@@ -1035,9 +1042,14 @@ def test_document_profile_applies_to_streaming_requests(
 
         with (
             patch.object(
-                login_server,
+                chat,
                 "extract_model_name",
                 return_value="Ornith-1.5-9B-Q4_K_M.gguf",
+            ),
+            patch.object(
+                settings,
+                "MODEL_PROFILE_CONFIG_PATH",
+                profile_config,
             ),
             patch.object(
                 login_server,
@@ -1093,7 +1105,7 @@ def test_temporary_upload_files_are_removed_after_success_and_error(
         user_id = create_test_user(db_path, "alice", credential)
         cookie = login_as(opener, base_url, "alice", credential)
         session_id = _new_session(user_id, db_path)
-        real_temporary_directory = login_server.TemporaryDirectory
+        real_temporary_directory = chat.TemporaryDirectory
         created_directories = []
 
         def temporary_directory(*args, **kwargs):
@@ -1102,7 +1114,7 @@ def test_temporary_upload_files_are_removed_after_success_and_error(
             return directory
 
         monkeypatch.setattr(
-            login_server,
+            chat,
             "TemporaryDirectory",
             temporary_directory,
         )

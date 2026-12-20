@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 citadelle_memory = importlib.import_module("citadelle_memory")
 login_server = importlib.import_module("login_server")
+chat = importlib.import_module("chat")
 _helpers = importlib.import_module("_helpers")
 SESSION_COOKIE_NAME = _helpers.SESSION_COOKIE_NAME
 api_post = _helpers.api_post
@@ -50,7 +51,7 @@ class _FakeSseResponse:
 def _call_stream(events, *, session_id=None, on_chunk=None):
     response = _FakeSseResponse(events)
     with (
-        patch.object(login_server.urllib.request, "urlopen", return_value=response) as urlopen,
+        patch.object(chat.urllib.request, "urlopen", return_value=response) as urlopen,
         patch.object(login_server, "record_inference"),
     ):
         result = login_server.call_llamafile(
@@ -67,7 +68,7 @@ def _call_json(response_data):
     response = io.BytesIO(json.dumps(response_data).encode("utf-8"))
     with (
         patch.object(
-            login_server.urllib.request,
+            chat.urllib.request,
             "urlopen",
             return_value=response,
         ) as urlopen,
@@ -93,7 +94,7 @@ def test_call_llamafile_sends_chat_template_kwargs():
     )
     with (
         patch.object(
-            login_server.urllib.request,
+            chat.urllib.request,
             "urlopen",
             return_value=response,
         ) as urlopen,
@@ -198,12 +199,12 @@ def test_stream_disconnect_closes_upstream_and_saves_partial_as_interrupted():
 
     with (
         patch.object(
-            login_server.urllib.request,
+            chat.urllib.request,
             "urlopen",
             return_value=response,
         ),
         patch.object(login_server, "record_inference"),
-        patch.object(login_server, "add_message") as add_message,
+        patch.object(citadelle_memory, "add_message") as add_message,
     ):
         result = login_server.call_llamafile(
             [{"role": "user", "content": "Salut"}],
@@ -332,7 +333,7 @@ def test_stream_saves_complete_assistant_message_once_at_done():
 
     with (
         patch.object(
-            login_server.urllib.request,
+            chat.urllib.request,
             "urlopen",
             return_value=response,
         ),

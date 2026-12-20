@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.2 — Tests préexistants hors audit Ponytail
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tests/test_chat_documents.py`,
+`dev/tests/test_chat_streaming.py` et `dev/docs/JOURNALDESMODIFS.md`.
+
+**Raison** : isoler les adaptations préexistantes des mocks de test après le
+découpage de `login_server.py`, sans les mélanger aux correctifs de l'audit.
+
+**Impact** : tests uniquement; le GO #3 a relevé un échec préexistant dans
+chacun des deux fichiers.
+
 ## [2026-12-18] Mise à jour des tests persona nexxus pour le prompt système remanié
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
