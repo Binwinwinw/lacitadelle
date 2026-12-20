@@ -280,6 +280,7 @@ def _stop_process(process: subprocess.Popen | None) -> None:
 
 def main() -> int:
     runtime_process = None
+    app_ready = False
     proxy_process = None
     proxy_log_file = None
     proxy_thread = None
@@ -388,6 +389,7 @@ def main() -> int:
             "La Citadelle est prête. Gardez cette fenêtre ouverte; "
             "Ctrl+C arrête le proxy."
         )
+        app_ready = True
 
         while True:
             if proxy_thread is not None:
@@ -399,16 +401,19 @@ def main() -> int:
             time.sleep(0.2)
     except KeyboardInterrupt:
         print("\nArrêt du proxy...")
-        print(
-            "Le serveur llamafile reste actif sur le port 8080. "
-            "Fermez sa console manuellement si nécessaire."
-        )
+        if app_ready:
+            print(
+                "Le serveur llamafile reste actif sur le port 8080. "
+                "Fermez sa console manuellement si nécessaire."
+            )
         return 0
     except (LauncherError, OSError, RuntimeError) as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
         return 1
     finally:
         _stop_process(proxy_process)
+        if not app_ready and runtime_process is not None:
+            _stop_process(runtime_process)
         if proxy_thread is not None:
             proxy_thread.join(timeout=1)
         if proxy_process is not None and proxy_process.stdout is not None:

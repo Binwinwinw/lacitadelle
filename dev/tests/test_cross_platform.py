@@ -267,6 +267,33 @@ def test_lancer_windows_does_not_redirect_logs(tmp_path):
     assert "stderr" not in popen.call_args.kwargs
 
 
+def test_launcher_stops_llamafile_when_model_verification_fails(tmp_path, monkeypatch):
+    binary = tmp_path / "llamafile.exe"
+    binary.touch()
+    model = tmp_path / "model.gguf"
+    runtime_process = MagicMock()
+    runtime_process.poll.return_value = None
+
+    monkeypatch.setattr(lancer, "IS_FROZEN", False)
+    monkeypatch.setattr(lancer, "PROXY_LOG", tmp_path / "proxy.log")
+    monkeypatch.setattr(lancer, "get_runtime_binary", lambda: binary)
+    monkeypatch.setattr(lancer, "select_model_path", lambda: model)
+
+    with (
+        patch("lancer.platform.system", return_value="Windows"),
+        patch.object(lancer, "_run_model_health", side_effect=[0, 1, 0]) as health,
+        patch.object(lancer, "start_llamafile", return_value=runtime_process),
+        patch.object(lancer, "_wait_for_service"),
+        patch.object(lancer.subprocess, "Popen") as start_proxy,
+    ):
+        assert lancer.main() == 1
+
+    assert health.call_args.args[0] == ["--rollback"]
+    start_proxy.assert_not_called()
+    runtime_process.terminate.assert_called_once_with()
+    runtime_process.wait.assert_called_once_with(timeout=5)
+
+
 def test_launcher_finally_stops_proxy_but_not_llamafile(tmp_path, monkeypatch):
     binary = tmp_path / "llamafile.exe"
     model = tmp_path / "model.gguf"

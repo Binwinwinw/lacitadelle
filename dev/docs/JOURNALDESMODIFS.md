@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Arrêt du moteur après un échec au démarrage
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/lancer.py`,
+`dev/tests/test_cross_platform.py` et ce journal.
+
+**Raison** : arrêter le moteur déjà lancé si l'application échoue avant
+d'être déclarée prête (`app_ready`).
+
+**Impact** : le moteur est arrêté sur ce chemin d'échec et reste actif
+après un démarrage normal. Un test simule l'échec avant le lancement du proxy.
+
 ## [2026-12-20] GO #4.3 — Liste blanche pour le ZIP utilisateur
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
