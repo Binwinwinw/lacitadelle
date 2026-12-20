@@ -2,6 +2,18 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] GO #4.3 — Isolation du miroir dans les tests E2E
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tests/test_e2e_model_change.py` et ce journal.
+
+**Raison** : rediriger le miroir du modèle vers un dossier temporaire dans
+les tests de sélection et de rollback.
+
+**Impact** : tests uniquement; les tests vérifient que le miroir d'origine
+reste intact.
+
 ## [2026-12-20] GO #4.2 — Tests préexistants hors audit Ponytail
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
