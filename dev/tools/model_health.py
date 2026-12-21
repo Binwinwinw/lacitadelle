@@ -18,15 +18,17 @@ from paths import get_assets_dir, get_bundle_dir, is_frozen
 PROJECT_ROOT = get_bundle_dir()
 DEFAULT_MODEL_FILENAME = "Qwen3-4B-Q4_K_M.gguf"
 if is_frozen():
-    DEFAULT_MODEL_PATH = str(get_assets_dir() / DEFAULT_MODEL_FILENAME)
+    DEFAULT_MODEL = get_assets_dir() / DEFAULT_MODEL_FILENAME
 else:
-    DEFAULT_MODEL_PATH = str(
-        Path("dev")
+    DEFAULT_MODEL = (
+        PROJECT_ROOT
+        / "dev"
         / "tools"
         / "vendor"
         / "llamafile"
         / DEFAULT_MODEL_FILENAME
     )
+DEFAULT_MODEL_PATH = str(DEFAULT_MODEL)
 CURRENT_MODEL_FILE = (
     get_assets_dir() / ".current_model"
     if is_frozen()
@@ -141,6 +143,42 @@ def has_current_model_path(db_path: Path | None = None) -> bool:
         return False
 
 
+def set_active_model(
+    model_path: str | Path,
+    db_path: Path | None = None,
+    model_file: Path | None = None,
+) -> str:
+    """Écrit le modèle actif dans SQLite et dans son miroir de façon atomique."""
+    model_path = str(Path(model_path).expanduser())
+    target = model_file or CURRENT_MODEL_FILE
+    try:
+        previous_mirror = target.read_bytes()
+    except FileNotFoundError:
+        previous_mirror = None
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        target.write_text(model_path + "\n", encoding="utf-8")
+        set_setting("current_model_path", model_path, db_path=db_path)
+    except (OSError, sqlite3.Error):
+        if previous_mirror is None:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        else:
+            try:
+                target.write_bytes(previous_mirror)
+            except OSError as restore_exc:
+                sys.stderr.write(
+                    "[model] Active model mirror restoration failed "
+                    f"({type(restore_exc).__name__})\n"
+                )
+                raise
+        raise
+    return model_path
+
+
 def get_previous_model_path(
     db_path: Path | None = None,
 ) -> str | _NoPreviousModel:
@@ -159,36 +197,29 @@ def restore_previous_model(
     if previous_path is NO_PREVIOUS_MODEL:
         if not allow_default:
             return NO_PREVIOUS_MODEL
-        model_path = DEFAULT_MODEL_PATH
+        model_path = DEFAULT_MODEL
         reason = "modele par défaut"
     else:
-        model_path = previous_path
+        model_path = Path(previous_path).expanduser()
         reason = previous_path
-    target = model_file or CURRENT_MODEL_FILE
-    try:
-        previous_mirror = target.read_bytes()
-    except FileNotFoundError:
-        previous_mirror = None
-    target.parent.mkdir(parents=True, exist_ok=True)
-    mirror_write_started = False
-    try:
-        mirror_write_started = True
-        target.write_text(model_path + "\n", encoding="utf-8")
-        set_setting("current_model_path", model_path, db_path=db_path)
-    except (OSError, sqlite3.Error):
-        if mirror_write_started:
-            try:
-                if previous_mirror is None:
-                    target.unlink(missing_ok=True)
-                else:
-                    target.write_bytes(previous_mirror)
-            except OSError as restore_exc:
-                sys.stderr.write(
-                    "[model] Rollback mirror restoration failed "
-                    f"({type(restore_exc).__name__})\n"
-                )
-                raise
-        raise
+    if (
+        not model_path.is_file()
+        or not check_whitelist(str(model_path), db_path=db_path)
+    ):
+        if not allow_default:
+            return NO_PREVIOUS_MODEL
+        model_path = DEFAULT_MODEL
+        reason = "modele par défaut"
+        if (
+            not model_path.is_file()
+            or not check_whitelist(str(model_path), db_path=db_path)
+        ):
+            return NO_PREVIOUS_MODEL
+    model_path = set_active_model(
+        model_path,
+        db_path=db_path,
+        model_file=model_file,
+    )
     sys.stderr.write(
         f"[security] Rollback modele: {reason} -> {model_path}\n"
     )

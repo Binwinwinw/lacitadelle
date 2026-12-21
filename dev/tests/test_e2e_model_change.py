@@ -83,7 +83,11 @@ def test_e2e_full_workflow_admin_uses_whitelisted_model():
                     in security_log.getvalue()
                 )
 
-                with redirect_stderr(security_log):
+                with redirect_stderr(security_log), patch.object(
+                    model_health,
+                    "check_whitelist",
+                    return_value=True,
+                ):
                     restored_path = model_health.restore_previous_model(
                         db_path=db_path,
                         model_file=mirror_path,

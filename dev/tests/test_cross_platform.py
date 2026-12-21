@@ -12,16 +12,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "dev" / "tools"))
 
 import bootstrap
+import citadelle_memory
 import creer_archive
 import install
 import lancer
+import model_health
 
 
 def test_lancer_detects_windows():
     with patch("lancer.platform.system", return_value="Windows"):
-        assert lancer.get_runtime_binary() == (
-            PROJECT_ROOT / "dist" / "llamafile.exe"
-        )
+        assert lancer.get_runtime_binary() == (PROJECT_ROOT / "dist" / "llamafile.exe")
 
 
 def test_lancer_detects_linux():
@@ -176,6 +176,8 @@ def test_lancer_uses_sh_c_on_unix(tmp_path):
         "-m",
         str(gguf),
         "--server",
+        "--log-file",
+        str(lancer.ENGINE_LOG),
         "--host",
         "127.0.0.1",
         "--port",
@@ -191,7 +193,7 @@ def test_lancer_uses_sh_c_on_unix(tmp_path):
     command = popen.call_args.args[0]
     assert command[:2] == ["sh", "-c"]
     assert command[2].startswith("exec ")
-    assert shlex.split(command[2][len("exec "):]) == expected_args
+    assert shlex.split(command[2][len("exec ") :]) == expected_args
     assert popen.call_args.kwargs["start_new_session"] is True
     assert expected_args.index("-m") < expected_args.index("--server")
 
@@ -232,9 +234,7 @@ def test_lancer_windows_remains_direct_without_new_session(tmp_path):
     gguf = tmp_path / "model.gguf"
     with (
         patch("lancer.platform.system", return_value="Windows"),
-        patch.object(
-            lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True
-        ),
+        patch.object(lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
         patch("lancer.subprocess.Popen") as popen,
     ):
         lancer.start_llamafile(binary, gguf, "127.0.0.1", 8080)
@@ -250,9 +250,7 @@ def test_lancer_windows_remains_direct_without_new_session(tmp_path):
 def test_lancer_windows_does_not_redirect_logs(tmp_path):
     with (
         patch("lancer.platform.system", return_value="Windows"),
-        patch.object(
-            lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True
-        ),
+        patch.object(lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
         patch("lancer.subprocess.Popen") as popen,
     ):
         lancer.start_llamafile(
@@ -271,24 +269,32 @@ def test_launcher_stops_llamafile_when_model_verification_fails(tmp_path, monkey
     binary = tmp_path / "llamafile.exe"
     binary.touch()
     model = tmp_path / "model.gguf"
+    model.touch()
     runtime_process = MagicMock()
     runtime_process.poll.return_value = None
 
     monkeypatch.setattr(lancer, "IS_FROZEN", False)
     monkeypatch.setattr(lancer, "PROXY_LOG", tmp_path / "proxy.log")
     monkeypatch.setattr(lancer, "get_runtime_binary", lambda: binary)
-    monkeypatch.setattr(lancer, "select_model_path", lambda: model)
+    monkeypatch.setattr(
+        lancer,
+        "_model_fallback_candidates",
+        lambda *args, **kwargs: [model],
+    )
 
     with (
         patch("lancer.platform.system", return_value="Windows"),
-        patch.object(lancer, "_run_model_health", side_effect=[0, 1, 0]) as health,
+        patch.object(lancer, "_run_model_health", return_value=0),
         patch.object(lancer, "start_llamafile", return_value=runtime_process),
-        patch.object(lancer, "_wait_for_service"),
+        patch.object(
+            lancer,
+            "_wait_for_service",
+            side_effect=lancer.LauncherError("modèle invalide"),
+        ),
         patch.object(lancer.subprocess, "Popen") as start_proxy,
     ):
         assert lancer.main() == 1
 
-    assert health.call_args.args[0] == ["--rollback"]
     start_proxy.assert_not_called()
     runtime_process.terminate.assert_called_once_with()
     runtime_process.wait.assert_called_once_with(timeout=5)
@@ -309,15 +315,21 @@ def test_launcher_finally_stops_proxy_but_not_llamafile(tmp_path, monkeypatch):
     monkeypatch.setattr(lancer, "IS_FROZEN", False)
     monkeypatch.setattr(lancer, "PROXY_LOG", tmp_path / "dist" / "proxy.log")
     monkeypatch.setattr(lancer, "get_runtime_binary", lambda: binary)
-    monkeypatch.setattr(lancer, "select_model_path", lambda: model)
+    monkeypatch.setattr(
+        lancer,
+        "_model_fallback_candidates",
+        lambda *args, **kwargs: [model],
+    )
+    monkeypatch.setattr(
+        lancer,
+        "_try_models_in_cascade",
+        lambda *args, **kwargs: (runtime_process, model),
+    )
 
     with (
         patch("lancer.platform.system", return_value="Windows"),
         patch.object(lancer, "_run_model_health", return_value=0),
-        patch.object(
-            lancer, "start_llamafile", return_value=runtime_process
-        ) as start_llamafile,
-        patch.object(lancer, "_wait_for_service"),
+        patch.object(lancer, "_wait_for_service", return_value=None),
         patch.object(lancer.subprocess, "Popen", return_value=proxy_process),
         patch.object(lancer.threading, "Thread") as thread,
         patch.object(lancer, "_stop_process", stop_process),
@@ -329,7 +341,6 @@ def test_launcher_finally_stops_proxy_but_not_llamafile(tmp_path, monkeypatch):
 
     stop_process.assert_called_once_with(proxy_process)
     runtime_process.terminate.assert_not_called()
-    assert "creationflags" not in start_llamafile.call_args.kwargs
 
 
 def test_lancer_exe_mode_does_not_pipe_proxy(tmp_path, monkeypatch):
@@ -347,13 +358,21 @@ def test_lancer_exe_mode_does_not_pipe_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(lancer, "IS_FROZEN", False)
     monkeypatch.setattr(lancer, "PROXY_LOG", tmp_path / "dist" / "proxy.log")
     monkeypatch.setattr(lancer, "get_runtime_binary", lambda: binary)
-    monkeypatch.setattr(lancer, "select_model_path", lambda: model)
+    monkeypatch.setattr(
+        lancer,
+        "_model_fallback_candidates",
+        lambda *args, **kwargs: [model],
+    )
+    monkeypatch.setattr(
+        lancer,
+        "_try_models_in_cascade",
+        lambda *args, **kwargs: (runtime_process, model),
+    )
 
     with (
         patch.object(lancer.sys, "frozen", True, create=True),
         patch("lancer.platform.system", return_value="Windows"),
         patch.object(lancer, "_run_model_health", return_value=0),
-        patch.object(lancer, "start_llamafile", return_value=runtime_process),
         patch.object(lancer, "_wait_for_service") as wait_for_service,
         patch.object(lancer.subprocess, "Popen", return_value=proxy_process) as popen,
         patch.object(lancer.threading, "Thread") as thread,
@@ -364,10 +383,8 @@ def test_lancer_exe_mode_does_not_pipe_proxy(tmp_path, monkeypatch):
         assert lancer.main() == 0
 
     assert popen.call_args.kwargs["stdout"] is None
-    assert popen.call_args.kwargs["stderr"].name == str(
-        tmp_path / "dist" / "proxy.log"
-    )
-    assert wait_for_service.call_args_list[1].args[-1] is None
+    assert popen.call_args.kwargs["stderr"].name == str(tmp_path / "dist" / "proxy.log")
+    assert wait_for_service.call_args_list[0].args[-1] is None
     thread.assert_not_called()
     stop_process.assert_called_once_with(proxy_process)
 
@@ -380,6 +397,8 @@ def test_lancer_windows_uses_direct_popen(tmp_path):
         "-m",
         str(gguf),
         "--server",
+        "--log-file",
+        str(lancer.ENGINE_LOG),
         "--host",
         "127.0.0.1",
         "--port",
@@ -388,9 +407,7 @@ def test_lancer_windows_uses_direct_popen(tmp_path):
     ]
     with (
         patch("lancer.platform.system", return_value="Windows"),
-        patch.object(
-            lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True
-        ),
+        patch.object(lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
         patch("lancer.subprocess.Popen") as popen,
     ):
         lancer.start_llamafile(
@@ -408,9 +425,7 @@ def test_lancer_windows_uses_direct_popen(tmp_path):
 def test_lancer_windows_uses_new_console_no_redirect(tmp_path):
     with (
         patch("lancer.platform.system", return_value="Windows"),
-        patch.object(
-            lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True
-        ),
+        patch.object(lancer.subprocess, "CREATE_NEW_CONSOLE", 0x10, create=True),
         patch("lancer.subprocess.Popen") as popen,
     ):
         lancer.start_llamafile(
@@ -421,8 +436,307 @@ def test_lancer_windows_uses_new_console_no_redirect(tmp_path):
         )
 
     assert (
-        popen.call_args.kwargs["creationflags"]
-        == lancer.subprocess.CREATE_NEW_CONSOLE
+        popen.call_args.kwargs["creationflags"] == lancer.subprocess.CREATE_NEW_CONSOLE
     )
     assert popen.call_args.kwargs.get("stdout") is None
     assert popen.call_args.kwargs.get("stderr") is None
+
+
+def test_fallback_cascade_first_fails_previous_ok(tmp_path, monkeypatch):
+    selected = tmp_path / "selected.gguf"
+    previous = tmp_path / "previous.gguf"
+    selected.touch()
+    previous.touch()
+    processes = [MagicMock(), MagicMock()]
+    active = []
+
+    monkeypatch.setattr(lancer, "ENGINE_LOG", tmp_path / "engine.log")
+    monkeypatch.setattr(lancer, "_stop_process", lambda process: None)
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(
+        lancer,
+        "_wait_for_service",
+        MagicMock(
+            side_effect=[
+                lancer.LauncherError("modèle sélectionné planté"),
+                None,
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        lancer,
+        "start_llamafile",
+        lambda *args, **kwargs: processes.pop(0),
+    )
+    monkeypatch.setattr(
+        model_health,
+        "set_active_model",
+        lambda path, **kwargs: active.append(Path(path)),
+    )
+
+    _, loaded = lancer._try_models_in_cascade(
+        tmp_path / "llamafile.exe",
+        [selected, previous],
+        tmp_path / "proxy.log",
+    )
+
+    assert loaded == previous
+    assert active == [previous]
+
+
+def test_fallback_cascade_first_and_previous_fail_default_ok(
+    tmp_path,
+    monkeypatch,
+):
+    selected = tmp_path / "selected.gguf"
+    previous = tmp_path / "previous.gguf"
+    default = tmp_path / "Qwen3-4B-Q4_K_M.gguf"
+    for path in (selected, previous, default):
+        path.touch()
+    processes = [MagicMock(), MagicMock(), MagicMock()]
+    active = []
+
+    monkeypatch.setattr(lancer, "ENGINE_LOG", tmp_path / "engine.log")
+    monkeypatch.setattr(lancer, "_stop_process", lambda process: None)
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(
+        lancer,
+        "_wait_for_service",
+        MagicMock(
+            side_effect=[
+                lancer.LauncherError("sélectionné planté"),
+                lancer.LauncherError("précédent planté"),
+                None,
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        lancer,
+        "start_llamafile",
+        lambda *args, **kwargs: processes.pop(0),
+    )
+    monkeypatch.setattr(
+        model_health,
+        "set_active_model",
+        lambda path, **kwargs: active.append(Path(path)),
+    )
+
+    _, loaded = lancer._try_models_in_cascade(
+        tmp_path / "llamafile.exe",
+        [selected, previous, default],
+        tmp_path / "proxy.log",
+    )
+
+    assert loaded == default
+    assert active == [default]
+
+
+def test_fallback_cascade_all_fail_clean_exit(tmp_path, monkeypatch):
+    candidates = [
+        tmp_path / "selected.gguf",
+        tmp_path / "previous.gguf",
+        tmp_path / "default.gguf",
+    ]
+    for path in candidates:
+        path.touch()
+    processes = [MagicMock(), MagicMock(), MagicMock()]
+    stopped = []
+
+    monkeypatch.setattr(lancer, "ENGINE_LOG", tmp_path / "engine.log")
+    monkeypatch.setattr(lancer, "_stop_process", stopped.append)
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(
+        lancer,
+        "_wait_for_service",
+        MagicMock(
+            side_effect=[
+                lancer.LauncherError("sélectionné planté"),
+                lancer.LauncherError("précédent planté"),
+                lancer.LauncherError("défaut planté"),
+            ]
+        ),
+    )
+    monkeypatch.setattr(
+        lancer,
+        "start_llamafile",
+        lambda *args, **kwargs: processes.pop(0),
+    )
+
+    with pytest.raises(lancer.LauncherError) as exc:
+        lancer._try_models_in_cascade(
+            tmp_path / "llamafile.exe",
+            candidates,
+            tmp_path / "proxy.log",
+        )
+
+    assert "Tous les modèles candidats ont échoué" in str(exc.value)
+    assert len(stopped) == 3
+
+
+def test_fallback_state_consistent_after_cascade(tmp_path, monkeypatch):
+    db_path = tmp_path / "memory.db"
+    citadelle_memory.migrate_to_v6(db_path)
+    selected = tmp_path / "selected.gguf"
+    previous = tmp_path / "previous.gguf"
+    selected.touch()
+    previous.touch()
+    citadelle_memory.set_setting(
+        "current_model_path",
+        str(selected),
+        db_path=db_path,
+    )
+    citadelle_memory.set_setting(
+        "previous_model_path",
+        str(previous),
+        db_path=db_path,
+    )
+    mirror = tmp_path / "dist" / ".current_model"
+    monkeypatch.setattr(lancer, "CURRENT_MODEL_FILE", mirror)
+    monkeypatch.setattr(model_health, "CURRENT_MODEL_FILE", mirror)
+    monkeypatch.setattr(lancer, "ENGINE_LOG", tmp_path / "engine.log")
+    monkeypatch.setattr(lancer, "_stop_process", lambda process: None)
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(lancer, "_wait_for_service", lambda *args: None)
+    monkeypatch.setattr(
+        lancer,
+        "start_llamafile",
+        lambda *args, **kwargs: MagicMock(),
+    )
+
+    _, loaded = lancer._try_models_in_cascade(
+        tmp_path / "llamafile.exe",
+        [previous],
+        tmp_path / "proxy.log",
+        db_path=db_path,
+    )
+
+    assert loaded == previous
+    assert mirror.read_text(encoding="utf-8").strip() == str(previous)
+    assert citadelle_memory.get_setting(
+        "current_model_path",
+        db_path=db_path,
+    ) == str(previous)
+    assert citadelle_memory.get_setting(
+        "previous_model_path",
+        db_path=db_path,
+    ) == str(previous)
+
+
+def test_fallback_relaunch_idempotent(tmp_path, monkeypatch):
+    selected = tmp_path / "selected.gguf"
+    previous = tmp_path / "previous.gguf"
+    default = tmp_path / "default.gguf"
+    for path in (selected, previous, default):
+        path.touch()
+    monkeypatch.setattr(
+        lancer,
+        "get_setting",
+        lambda key: (
+            str(selected)
+            if key == "current_model_path"
+            else str(previous)
+            if key == "previous_model_path"
+            else None
+        ),
+    )
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(lancer, "DEFAULT_MODEL", default)
+
+    candidates = lancer._model_fallback_candidates(tmp_path / "proxy.log")
+
+    assert candidates == [
+        selected.resolve(),
+        previous.resolve(),
+        default.resolve(),
+    ]
+    assert lancer.select_model_path(tmp_path / "proxy.log") == selected.resolve()
+
+
+def test_fallback_reselect_whitelisted_model(tmp_path, monkeypatch):
+    previous = tmp_path / "previous.gguf"
+    reselected = tmp_path / "reselected.gguf"
+    default = tmp_path / "default.gguf"
+    for path in (previous, reselected, default):
+        path.touch()
+    monkeypatch.setattr(
+        lancer,
+        "get_setting",
+        lambda key: (
+            str(reselected)
+            if key == "current_model_path"
+            else str(previous)
+            if key == "previous_model_path"
+            else None
+        ),
+    )
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(lancer, "DEFAULT_MODEL", default)
+
+    candidates = lancer._model_fallback_candidates(tmp_path / "proxy.log")
+
+    assert candidates[0] == reselected.resolve()
+    assert previous.resolve() in candidates
+
+
+def test_engine_error_captured_in_log(tmp_path, monkeypatch):
+    candidate = tmp_path / "selected.gguf"
+    candidate.touch()
+    proxy_log = tmp_path / "proxy.log"
+    engine_log = tmp_path / "engine.log"
+    monkeypatch.setattr(lancer, "ENGINE_LOG", engine_log)
+    monkeypatch.setattr(lancer, "_stop_process", lambda process: None)
+    monkeypatch.setattr(lancer, "_run_model_health", lambda *args: 0)
+    monkeypatch.setattr(
+        lancer,
+        "start_llamafile",
+        lambda *args, **kwargs: MagicMock(),
+    )
+
+    def fail_wait(*args, **kwargs):
+        engine_log.write_text(
+            "unknown model architecture: qwen4exp",
+            encoding="utf-8",
+        )
+        raise lancer.LauncherError("llamafile a planté")
+
+    monkeypatch.setattr(lancer, "_wait_for_service", fail_wait)
+
+    with pytest.raises(lancer.LauncherError):
+        lancer._try_models_in_cascade(
+            tmp_path / "llamafile.exe",
+            [candidate],
+            proxy_log,
+        )
+
+    assert "qwen4exp" in engine_log.read_text(encoding="utf-8")
+    assert "qwen4exp" in proxy_log.read_text(encoding="utf-8")
+
+
+def test_fallback_non_whitelisted_previous_refused(tmp_path, monkeypatch):
+    selected = tmp_path / "selected.gguf"
+    previous = tmp_path / "previous.gguf"
+    default = tmp_path / "default.gguf"
+    for path in (selected, previous, default):
+        path.touch()
+    monkeypatch.setattr(
+        lancer,
+        "get_setting",
+        lambda key: (
+            str(selected)
+            if key == "current_model_path"
+            else str(previous)
+            if key == "previous_model_path"
+            else None
+        ),
+    )
+    monkeypatch.setattr(lancer, "DEFAULT_MODEL", default)
+
+    def health(args, *rest):
+        candidate = Path(args[-1])
+        return 1 if candidate == previous.resolve() else 0
+
+    monkeypatch.setattr(lancer, "_run_model_health", health)
+
+    candidates = lancer._model_fallback_candidates(tmp_path / "proxy.log")
+
+    assert candidates == [selected.resolve(), default.resolve()]

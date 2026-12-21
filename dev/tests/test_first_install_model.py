@@ -223,6 +223,11 @@ def test_current_model_gate_and_lancer_default_branch(tmp_path, monkeypatch):
     monkeypatch.setattr(lancer, "CURRENT_MODEL_FILE", model_file)
     monkeypatch.setattr(lancer, "DEFAULT_MODEL", default_model_path)
     monkeypatch.setattr(model_health, "CURRENT_MODEL_FILE", model_file)
+    citadelle_memory.set_setting(
+        "allowed_models",
+        json.dumps([str(default_model_path.resolve())]),
+        db_path=db_path,
+    )
     proxy_log = tmp_path / "proxy.log"
     assert str(lancer.select_model_path(proxy_log)).endswith(lancer.DEFAULT_MODEL_FILENAME)
 
@@ -301,6 +306,11 @@ def test_automatic_rollback_restores_a_valid_previous_model(tmp_path, monkeypatc
     previous_model.write_bytes(b"previous model")
     marker = tmp_path / "dist" / ".current_model"
     citadelle_memory.migrate_to_v6(db_path)
+    citadelle_memory.set_setting(
+        "allowed_models",
+        json.dumps([str(previous_model.resolve())]),
+        db_path=db_path,
+    )
     citadelle_memory.set_setting(
         "previous_model_path",
         str(previous_model),

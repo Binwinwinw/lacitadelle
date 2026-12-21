@@ -2,6 +2,34 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] Fallback en cascade : sélectionné, précédent, défaut fourni
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/lancer.py`,
+`dev/tools/model_health.py`, `dev/tests/test_cross_platform.py`,
+`dev/tests/test_first_install_model.py`,
+`dev/tests/test_e2e_model_change.py` et ce journal.
+
+**Raison** : le fallback précédent ne faisait qu'un retour vers le modèle
+précédent; si celui-ci échouait, le modèle par défaut fourni n'était pas
+essayé. Le lanceur introduit `_model_fallback_candidates()` et
+`_try_models_in_cascade()`. `model_health.py` ajoute `set_active_model()`
+pour synchroniser le modèle actif et son miroir. Les tests E2E adaptent
+également le mock de `check_whitelist` : le chemin de restauration vérifie
+désormais la whitelist. `admin.py` reste intact.
+
+**Impact** : 47 tests ciblés passent dans la copie jetable; seul
+`test_v7_is_idempotent` échoue, hors périmètre et toléré. Au démarrage
+nominal, le premier candidat fonctionne et les suivants ne sont pas
+essayés. La cascade essaie au plus trois candidats. Chaque succès met à
+jour `current_model_path` et le miroir sans modifier `previous_model_path`,
+qui reste disponible pour un retour arrière manuel via l'admin. Les erreurs
+moteur sont capturées dans `dist/engine.log`; `CREATE_NEW_CONSOLE` est
+préservé. Le changement de `test_e2e_model_change.py` adapte son mock à la
+vérification de whitelist du chemin de restauration; il ne s'agit pas d'une
+modification fonctionnelle parasite.
+
 ## [2026-12-20] Pause avant GO #6 (dette tests)
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

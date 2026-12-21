@@ -45,11 +45,7 @@ PROXY_LOG = (
 )
 # Fallback intégré : Qwen3-4B, disponible lors d'une première installation.
 # Ornith local est préféré s'il existe et figure dans la whitelist.
-DEFAULT_MODEL_FILENAME = "Qwen3-4B-Q4_K_M.gguf"
 ORNITH_MODEL_FILENAME = "Ornith-1.5-9B-Q4_K_M.gguf"
-DEFAULT_MODEL = ASSETS_DIR / DEFAULT_MODEL_FILENAME if IS_FROZEN else (
-    Path("dev") / "tools" / "vendor" / "llamafile" / DEFAULT_MODEL_FILENAME
-)
 RUNTIME_URL = "http://127.0.0.1:8080/v1/models"
 PROXY_URL = "http://127.0.0.1:8081/login"
 APP_URL = "http://localhost:8081"
@@ -58,6 +54,8 @@ sys.path.insert(0, str(TOOLS_DIR))
 import bootstrap
 from citadelle_memory import get_setting
 import model_health
+from model_health import DEFAULT_MODEL, DEFAULT_MODEL_FILENAME
+ENGINE_LOG = ASSETS_DIR / "engine.log"
 
 
 class LauncherError(Exception):
@@ -123,6 +121,8 @@ def start_llamafile(
         "-m",
         str(gguf),
         "--server",
+        "--log-file",
+        str(ENGINE_LOG),
         "--host",
         host,
         "--port",
@@ -163,6 +163,117 @@ def _read_current_model() -> Path | None:
     return (ASSETS_DIR if IS_FROZEN else PROJECT_ROOT) / path
 
 
+def _absolute_model_path(value: str | Path | None) -> Path | None:
+    if value is None:
+        return None
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        return path
+    return (ASSETS_DIR if IS_FROZEN else PROJECT_ROOT) / path
+
+
+def _model_fallback_candidates(
+    proxy_log: Path = PROXY_LOG,
+    *,
+    exclude: Path | None = None,
+) -> list[Path]:
+    selected_value = get_setting("current_model_path")
+    selected = _absolute_model_path(
+        selected_value if selected_value else _read_current_model()
+    )
+    previous_value = get_setting("previous_model_path")
+    previous = _absolute_model_path(previous_value)
+    candidates = [selected, previous, DEFAULT_MODEL]
+
+    excluded = (
+        os.path.normcase(str(exclude.resolve(strict=False))).casefold()
+        if exclude is not None
+        else None
+    )
+    valid: list[Path] = []
+    seen: set[str] = set()
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        candidate = candidate.resolve(strict=False)
+        normalized = os.path.normcase(str(candidate)).casefold()
+        if normalized == excluded or normalized in seen:
+            continue
+        seen.add(normalized)
+        if not candidate.is_file():
+            print(f"Modèle candidat indisponible : {candidate}")
+            continue
+        if _run_model_health(
+            ["--check-whitelist", str(candidate)],
+            proxy_log,
+        ) != 0:
+            print(f"Modèle candidat refusé par la whitelist : {candidate}")
+            continue
+        valid.append(candidate)
+    return valid
+
+
+def _read_engine_error() -> str:
+    try:
+        return ENGINE_LOG.read_text(
+            encoding="utf-8",
+            errors="replace",
+        ).strip()[-4000:]
+    except OSError:
+        return ""
+
+
+def _try_models_in_cascade(
+    binary: Path,
+    candidates: list[Path],
+    proxy_log: Path = PROXY_LOG,
+    *,
+    db_path: Path | None = None,
+) -> tuple[subprocess.Popen, Path]:
+    failures: list[str] = []
+    for candidate in candidates[:3]:
+        ENGINE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        ENGINE_LOG.unlink(missing_ok=True)
+        print(f"Tentative de démarrage du modèle : {candidate}")
+        runtime_process = None
+        try:
+            runtime_process = start_llamafile(
+                binary,
+                candidate,
+                "127.0.0.1",
+                8080,
+            )
+            _wait_for_service(runtime_process, RUNTIME_URL, "llamafile", 120)
+            if _run_model_health(["--check", str(candidate)]) != 0:
+                raise LauncherError(
+                    f"llamafile n'a pas confirmé le modèle : {candidate}"
+                )
+            model_health.set_active_model(
+                candidate,
+                db_path=db_path,
+                model_file=CURRENT_MODEL_FILE,
+            )
+            print(f"Modèle chargé avec succès : {candidate}")
+            return runtime_process, candidate
+        except (LauncherError, OSError, RuntimeError) as exc:
+            if runtime_process is not None:
+                _stop_process(runtime_process)
+            engine_error = _read_engine_error()
+            detail = str(exc)
+            if engine_error:
+                detail = f"{detail}; moteur: {engine_error}"
+                with proxy_log.open("a", encoding="utf-8") as log_file:
+                    log_file.write(
+                        f"[model] Échec candidat {candidate}: {engine_error}\n"
+                    )
+            failures.append(f"{candidate}: {detail}")
+
+    raise LauncherError(
+        "Tous les modèles candidats ont échoué; aucune nouvelle tentative. "
+        + " | ".join(failures)
+    )
+
+
 def _default_model(*, check_whitelist: bool, proxy_log: Path) -> Path:
     model_path = get_default_model()
     if not model_path.is_file():
@@ -177,41 +288,13 @@ def _default_model(*, check_whitelist: bool, proxy_log: Path) -> Path:
 
 
 def select_model_path(proxy_log: Path = PROXY_LOG) -> Path:
-    state = _run_model_health(["--has-current-model"], proxy_log)
-    if state == 2:
-        raise LauncherError("Impossible de lire l'état du modèle configuré.")
-    if state == 1:
-        return _default_model(check_whitelist=False, proxy_log=proxy_log)
-    if state != 0:
-        raise LauncherError(f"État du modèle inattendu : code {state}.")
-
-    model_path = _read_current_model()
-    if (
-        model_path is not None
-        and model_path.is_file()
-        and _run_model_health(
-            ["--check-whitelist", str(model_path)],
-            proxy_log,
-        ) == 0
-    ):
-        return model_path
-
-    print("Modèle configuré invalide ou non autorisé; tentative de rollback...")
-    rollback_status = _run_model_health(["--rollback"], proxy_log)
-    if rollback_status == 0:
-        model_path = _read_current_model()
-        if (
-            model_path is not None
-            and model_path.is_file()
-            and _run_model_health(
-                ["--check-whitelist", str(model_path)],
-                proxy_log,
-            ) == 0
-        ):
-            print(f"Modèle restauré : {model_path}")
-            return model_path
-
-    return _default_model(check_whitelist=True, proxy_log=proxy_log)
+    candidates = _model_fallback_candidates(proxy_log)
+    if not candidates:
+        raise LauncherError(
+            "Aucun modèle candidat disponible ou autorisé "
+            "(sélectionné, précédent, défaut)."
+        )
+    return candidates[0]
 
 
 def _endpoint_ready(url: str) -> bool:
@@ -262,6 +345,48 @@ def _wait_for_service(
             return
         time.sleep(min(2, max(0, deadline - time.monotonic())))
     raise LauncherError(f"{label} ne répond pas après {timeout} secondes.")
+
+
+def _start_proxy_process(
+    output_queue: Queue[str | None],
+) -> tuple[
+    subprocess.Popen,
+    threading.Thread | None,
+    object,
+]:
+    proxy_log_file = PROXY_LOG.open("ab")
+    proxy_command = (
+        [sys.executable, "--citadelle-proxy"]
+        if IS_FROZEN
+        else [sys.executable, "-u", str(PROXY_SCRIPT)]
+    )
+    frozen = getattr(sys, "frozen", False)
+    if frozen:
+        proxy_process = subprocess.Popen(
+            proxy_command,
+            cwd=PROJECT_ROOT,
+            stdout=None,
+            stderr=proxy_log_file,
+        )
+        proxy_thread = None
+    else:
+        proxy_process = subprocess.Popen(
+            proxy_command,
+            cwd=PROJECT_ROOT,
+            stdout=subprocess.PIPE,
+            stderr=proxy_log_file,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+        proxy_thread = threading.Thread(
+            target=_forward_proxy_output,
+            args=(proxy_process.stdout, output_queue),
+            daemon=True,
+        )
+        proxy_thread.start()
+    return proxy_process, proxy_thread, proxy_log_file
 
 
 def _stop_process(process: subprocess.Popen | None) -> None:
@@ -323,61 +448,29 @@ def main() -> int:
             raise LauncherError(
                 "Initialisation ou vérification du GGUF intégré impossible."
             )
-        model_path = select_model_path()
-
-        print("Démarrage du serveur llamafile (port 8080)...")
-        runtime_process = start_llamafile(
-            binary,
-            model_path,
-            "127.0.0.1",
-            8080,
-        )
-        _wait_for_service(runtime_process, RUNTIME_URL, "llamafile", 120)
-        if _run_model_health(["--check", str(model_path)]) != 0:
-            _run_model_health(["--rollback"], PROXY_LOG)
+        candidates = _model_fallback_candidates()
+        if not candidates:
             raise LauncherError(
-                "llamafile n'a pas confirmé le modèle. Chemin précédent "
-                "restauré si disponible; relancez lancer.py."
+                "Aucun modèle candidat disponible ou autorisé "
+                "(sélectionné, précédent, défaut)."
             )
+        print("Démarrage du serveur llamafile (port 8080)...")
+        runtime_process, model_path = _try_models_in_cascade(
+            binary,
+            candidates,
+            PROXY_LOG,
+        )
 
         print("Démarrage du proxy de login (port 8081)...")
-        proxy_log_file = PROXY_LOG.open("ab")
-        proxy_command = (
-            [sys.executable, "--citadelle-proxy"]
-            if IS_FROZEN
-            else [sys.executable, "-u", str(PROXY_SCRIPT)]
+        proxy_process, proxy_thread, proxy_log_file = _start_proxy_process(
+            output_queue
         )
-        frozen = getattr(sys, "frozen", False)
-        if frozen:
-            proxy_process = subprocess.Popen(
-                proxy_command,
-                cwd=PROJECT_ROOT,
-                stdout=None,
-                stderr=proxy_log_file,
-            )
-        else:
-            proxy_process = subprocess.Popen(
-                proxy_command,
-                cwd=PROJECT_ROOT,
-                stdout=subprocess.PIPE,
-                stderr=proxy_log_file,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
-            )
-            proxy_thread = threading.Thread(
-                target=_forward_proxy_output,
-                args=(proxy_process.stdout, output_queue),
-                daemon=True,
-            )
-            proxy_thread.start()
         _wait_for_service(
             proxy_process,
             PROXY_URL,
             "Proxy",
             60,
-            None if frozen else output_queue,
+            None if getattr(sys, "frozen", False) else output_queue,
         )
         try:
             opened = webbrowser.open(APP_URL)
@@ -395,7 +488,48 @@ def main() -> int:
             if proxy_thread is not None:
                 _drain_proxy_output(output_queue)
             if runtime_process.poll() is not None:
-                raise LauncherError("Le serveur llamafile s'est arrêté.")
+                crashed_model = model_path
+                print(
+                    "Le serveur llamafile s'est arrêté après démarrage; "
+                    "bascule automatique vers un autre modèle."
+                )
+                app_ready = False
+                _stop_process(proxy_process)
+                if proxy_thread is not None:
+                    proxy_thread.join(timeout=1)
+                if proxy_process is not None and proxy_process.stdout is not None:
+                    proxy_process.stdout.close()
+                if proxy_log_file is not None:
+                    proxy_log_file.close()
+                output_queue = Queue()
+                fallback_candidates = _model_fallback_candidates(
+                    exclude=crashed_model,
+                )
+                if not fallback_candidates:
+                    raise LauncherError(
+                        "Le moteur s'est arrêté et aucun autre modèle "
+                        "candidat valide n'est disponible."
+                    )
+                runtime_process, model_path = _try_models_in_cascade(
+                    binary,
+                    fallback_candidates,
+                    PROXY_LOG,
+                )
+                proxy_process, proxy_thread, proxy_log_file = (
+                    _start_proxy_process(output_queue)
+                )
+                _wait_for_service(
+                    proxy_process,
+                    PROXY_URL,
+                    "Proxy",
+                    60,
+                    None if getattr(sys, "frozen", False) else output_queue,
+                )
+                app_ready = True
+                print(
+                    f"La Citadelle a repris avec le modèle : {model_path}"
+                )
+                continue
             if proxy_process.poll() is not None:
                 raise LauncherError("Le proxy s'est arrêté.")
             time.sleep(0.2)
