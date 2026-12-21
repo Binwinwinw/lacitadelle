@@ -103,6 +103,28 @@ exemple), relancer La Citadelle sans avoir à arrêter manuellement llamafile.
 
 Après un démarrage réussi, l'arrêt du proxy laisse le moteur llamafile actif.
 
+Le lanceur construit les candidats dans cet ordre : modèle sélectionné,
+modèle précédent, puis modèle par défaut fourni (Qwen3-4B). Les fichiers
+absents ou refusés par la whitelist sont écartés. Il tente les candidats
+disponibles dans cet ordre, passe au suivant si une tentative échoue et
+s'arrête au premier succès. Si le modèle sélectionné démarre correctement,
+aucun candidat suivant n'est lancé.
+
+À chaque succès, le chemin du modèle actif est écrit dans
+`settings.current_model_path` et dans le miroir `dist/.current_model`.
+La cascade ne modifie pas `settings.previous_model_path`, qui reste
+disponible pour un retour arrière manuel via l'admin.
+
+En mode dépôt, l'erreur moteur est écrite dans `dist/engine.log`. Le fichier
+est effacé avant chaque tentative et `--log-file` est transmis à llamafile.
+Sous Windows, `CREATE_NEW_CONSOLE` est préservé pour garder visible la fenêtre
+du moteur.
+
+Si tous les candidats échouent, le lanceur arrête les processus démarrés et
+termine avec un message indiquant l'échec des modèles candidats. Il ne
+réessaie pas indéfiniment et ne laisse pas le port occupé par un moteur
+qu'il vient de lancer.
+
 ## Limites de concurrence
 
 Serveur mono-thread : une requête lente bloque les suivantes.

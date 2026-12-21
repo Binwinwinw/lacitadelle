@@ -3471,3 +3471,29 @@ modifications préexistantes de `test_chat_documents.py` (mocks redirigés
 vers `chat` et `settings`) et de `test_chat_streaming.py` (mocks redirigés
 vers `chat` et `citadelle_memory`), déjà présentes dans le working tree
 avant le début de l'audit Ponytail.
+## [2026-12-20] Fallback en cascade des modèles au démarrage
+
+**Contexte** : après la clôture de l'audit Ponytail au commit `b76136e`,
+l'analyse du GO Phase X a identifié un défaut de conception : si le modèle
+Qwen4-35B sélectionné échouait, l'ancien fallback ne tentait qu'un retour
+vers le modèle précédent. Si celui-ci échouait aussi, le modèle par défaut
+fourni n'était pas essayé. Le fallback était à un seul niveau, sans cascade
+ni relance vers le candidat suivant.
+
+**Décision(s)** :
+
+1. Remplacer le fallback à un seul niveau par une cascade ordonnée : modèle
+   sélectionné → modèle précédent → défaut fourni Qwen3-4B.
+2. Limiter la cascade à trois candidats et arrêter après le premier succès ou
+   après l'échec de tous les candidats; ne pas relancer en boucle.
+3. À chaque succès, synchroniser le miroir et `current_model_path` sans
+   modifier `previous_model_path`, afin de préserver le retour arrière manuel.
+4. Capturer les erreurs moteur dans `dist/engine.log` avec `--log-file` et
+   préserver `CREATE_NEW_CONSOLE`.
+5. Laisser `admin.py` intact.
+
+**Conséquences** : le démarrage nominal ne lance que le premier candidat
+lorsqu'il réussit; les suivants ne sont pas essayés. La cascade ne se poursuit
+qu'en cas d'échec du candidat en cours. La validation ciblée en copie jetable
+a donné 47 PASS et un échec toléré de `test_v7_is_idempotent`.
+`previous_model_path` reste utilisable pour un retour arrière manuel.

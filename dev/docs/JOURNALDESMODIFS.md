@@ -2,6 +2,21 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-20] Fallback : documentation et décision
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/RUNBOOK.md`,
+`dev/docs/JOURNALDEBORD.md`, ce journal, `.memory/decisions.md` et
+`AGENTS.md`.
+
+**Raison** : documenter le fonctionnement de la cascade, consigner le
+changement de nature du fallback comme décision structurante et mettre à
+jour les compteurs de décisions du projet.
+
+**Impact** : documentation et traçabilité uniquement; aucun changement de
+code ni de test.
+
 ## [2026-12-20] Fallback en cascade : sélectionné, précédent, défaut fourni
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
