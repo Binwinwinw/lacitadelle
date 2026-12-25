@@ -4,7 +4,7 @@
 tâche terminée est supprimée ici; sa trace reste dans
 `dev/docs/JOURNALDESMODIFS.md` et `dev/docs/JOURNALDEBORD.md`.
 
-**Dernière mise à jour** : 2026-12-18.
+**Dernière mise à jour** : 2026-12-25.
 
 ## Actif
 
@@ -147,22 +147,25 @@ tâche terminée est supprimée ici; sa trace reste dans
 
 **Phase 16** : AIWorkflow, Fichiers Chat et Audit SQL clôturés. Sujets
 restants : alignement documentaire AIWorkflow / fichiers chat hors
-OBJECTIF/ETAT, C2–C4 multiformat, dette technique (Ruff, tokenizer, logs) et
+OBJECTIF/ETAT, preuves multiplateformes et packaging 16-MULTIFORMAT, dette
+technique (Ruff, tokenizer, logs) et
 audit de l’acteur authentifié. Voir
 [PHASE16-RESTE.md](dev/docs/PHASE16-RESTE.md).
 
 - [ ] **16-MULTIFORMAT** : décisions #135–#139 consignées; C0a Windows validé
   par C0A-3; C0b Linux/macOS reporté, sans résultat présumé. C1, D, D2 et D3
-  sont livrés sous Windows : l’API permet `.md`/`.txt` aux comptes `user` et
-  `.sql` aux admins; l’interface affiche les capacités, rappelle le document
-  actif et vérifie l’extension avant l’upload. D3 signale les sorties `length`,
-  montre les réponses partielles comme tronquées et réserve 2 048 tokens aux
-  réponses documentaires, dans le budget estimé de 8 000. Le serveur reste
-  l’autorité. POSIX reste `.md` tant que le drapeau explicite est désactivé;
-  `.txt`/`.sql` y attendent une validation propre (#139). CSV/JSON attendent
-  C0b; C2–C4 restent à faire. Option C de contexte adoptée (#139); les budgets
-  sont révisables et C2 vérifiera FTS5 pour les segments/locators. Prochaine
-  action : le Décideur choisit le GO suivant. Voir le
+  sont livrés sous Windows. C2/C3/C4 sont implémentés et testés sous Windows :
+  parseurs CSV/JSON, fiche/segments, locators FTS5, worker borné, dispatch
+  gelé et rejet des contrôles JSON décodés. Smoke one-file C3 non exécuté car
+  PyInstaller n’est pas installé (aucune installation implicite). Les capacités
+  CSV/JSON restent désactivées; aucune interface ni README ne les annonce avant
+  C0b et les preuves requises par plateforme. POSIX reste `.md` tant que le
+  drapeau texte reste désactivé; `.txt`/`.sql` y attendent leur validation propre
+  (#139). Le plafond documentaire existant (1 500 tokens) est conservé; les
+  budgets de départ #139 n’ont pas été recalibrés. Dernière vérification ciblée :
+  128 passés, un test de profil modèle connu exclu; dernière suite complète :
+  542 succès et 13 échecs préexistants (mêmes domaines déjà en échec auparavant).
+  Voir le
   [plan 16-MULTIFORMAT](dev/docs/BACKLOG.md#16-multiformat), les décisions
   [#135](.memory/decisions.md#2026-11-25-arbitrage-fonctionnel-du-premier-palier-multiformat)
   et [#136](.memory/decisions.md#2026-11-25-arbitrage-des-conditions-techniques-multiformat), ainsi que les

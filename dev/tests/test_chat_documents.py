@@ -798,6 +798,51 @@ def test_structured_upload_limit_returns_413_without_persistence(monkeypatch):
         ) is None
 
 
+def test_escaped_nul_json_rejection_cleans_temporary_file_and_does_not_persist(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+    real_temporary_directory = chat.TemporaryDirectory
+    created_directories = []
+
+    def temporary_directory(*args, **kwargs):
+        directory = real_temporary_directory(dir=tmp_path)
+        created_directories.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(chat, "TemporaryDirectory", temporary_directory)
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            b'{"value":"\\u0000"}',
+        ) as response:
+            assert response.code == 400
+
+        assert citadelle_memory.get_conversation_document_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        ) is None
+
+    assert created_directories
+    assert all(not directory.exists() for directory in created_directories)
+
+
 @pytest.mark.parametrize(
     ("filename", "username", "role"),
     (

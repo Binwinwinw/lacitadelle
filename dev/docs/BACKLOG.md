@@ -820,12 +820,19 @@ sous Windows : l’API prend en charge `.md`/`.txt` pour `user` et `.sql` pour
 `admin`; l’interface affiche les capacités authentifiées, rappelle le document
 actif sous la dernière réponse et contrôle l’extension avant l’upload. D3
 signale `finish_reason=length`, marque le contenu partiel et réserve 2 048
-tokens aux réponses documentaires dans le budget estimé de 8 000. Le serveur
-reste l’autorité. POSIX reste `.md` tant que le drapeau explicite est désactivé.
-C0b Linux/macOS est reporté, sans résultat présumé; CSV/JSON attendent C0b et la
-clôture multiformat POSIX reste bloquée. `.txt`/`.sql` peuvent être livrés POSIX
-après validation propre sans attendre C0b (#139). C2–C4 restent à exécuter; le
-prochain GO est à choisir.
+tokens aux réponses documentaires dans le budget estimé de 8 000. C2/C3/C4 ont
+maintenant une implémentation source et des tests ciblés Windows : parseurs,
+fiche/segments, locators FTS5, worker borné, dispatch gelé et durcissement des
+JSON décodés. Le smoke PyInstaller one-file C3 n’a pas été exécuté (PyInstaller
+absent; aucune installation implicite). Le plafond documentaire effectif reste
+1 500 tokens; les budgets candidats #139 ne sont pas recalibrés. Les capacités
+CSV/JSON restent désactivées. C0b Linux/macOS est reporté, sans résultat présumé;
+CSV/JSON attendent C0b et la clôture multiformat POSIX reste bloquée.
+`.txt`/`.sql` peuvent être livrés POSIX après validation propre sans attendre
+C0b (#139). Vérification ciblée : 128 succès, un test modèle connu exclu; la
+suite complète du 2026-12-25 a 542 succès et 13 échecs déjà observés avant C3/C4.
+Prochaine action : preuves C0b par plateforme et smoke one-file quand PyInstaller
+sera disponible.
 **Priorité** : à déterminer.
 **Objectif** : le bouton « Joindre un fichier » et son attribut `accept` sont
 alimentés par un endpoint authentifié de capacités; la validation d’upload reste
@@ -1176,10 +1183,10 @@ Avant de déclarer les traitements disponibles en C :
 reporté (décision #137) jusqu'à disponibilité du projet sur ces plateformes;
 aucun résultat POSIX n'est présumé. C0b reste un verrou pour CSV/JSON et la
 clôture multiformat POSIX, mais ne bloque pas la livraison de `.txt`/`.sql`
-après leur validation propre (#139). C1/C2 n'attendent pas C0b; C3/C4 peuvent
-être développés sous Windows, mais leurs preuves multiplateformes restent
-requises avant l’activation CSV/JSON. Les README n'annoncent pas de format non
-vérifié.
+après leur validation propre (#139). C1/C2 n'attendent pas C0b. Le code
+C2/C3/C4 a été développé et testé sous Windows; les preuves multiplateformes
+restent requises avant l’activation CSV/JSON. Les capacités restent désactivées
+par défaut. Les README n'annoncent pas de format non vérifié.
 
 **Fichiers créés** :
 
@@ -1459,9 +1466,10 @@ temporaires dist/work/spec hors dépôt ont été supprimés après la vérifica
 reporté (décision #137) jusqu'à disponibilité des plateformes, sans résultat
 présumé. C0b reste un verrou pour CSV/JSON et la clôture multiformat POSIX,
 mais ne bloque pas la livraison de `.txt`/`.sql` après validation propre (#139).
-C1/C2 n'attendent pas C0b; C3/C4 peuvent être développés sous Windows, avec
-preuves multiplateformes requises avant activation CSV/JSON. Aucune capacité
-nouvelle n’est livrée.
+C1/C2 n'attendent pas C0b. Le code C2/C3/C4 a été développé et testé sous
+Windows; le smoke one-file C3 reste à exécuter et les preuves multiplateformes
+restent requises avant activation CSV/JSON. Les capacités structurées demeurent
+désactivées par défaut.
 
 **Matrice besoin → changement → preuve future** :
 
@@ -1483,7 +1491,7 @@ des traitements partiels. C1 a validé l’API texte `.md`/`.txt`/`.sql` sous
 Windows; le support POSIX reste à vérifier et CSV/JSON restent bloqués par C0b.
 La suite C0A du prototype reste distincte de l’intégration chat.
 
-**Tests existants** : 29 cas dans
+**Tests de chat et de documents** : 43 cas collectés dans
 [test_chat_documents.py](../tests/test_chat_documents.py) couvrent migration,
 UTF-8/BOM/NUL, limites, classification, capacités par rôle/plateforme,
 upload `.md`/`.txt`/`.sql`, refus d’un format non listé, rendu HTML servi,
@@ -1491,12 +1499,12 @@ authentification, CSRF, isolation, refus d’un second document, retrait, suivi
 après rechargement, rappel du document actif, prévalidation de l’extension,
 nettoyage temporaire et contrôles HTML.
 
-**Prochaine action** : le Décideur choisit le GO suivant après D3.
-C0b Linux/macOS reste reporté (#137), sans résultat présumé; CSV/JSON et la
-clôture multiformat POSIX restent bloqués par C0b. `.txt`/`.sql` peuvent être
-livrés POSIX après leur validation propre sans attendre C0b (#139). C1/C2
-n'attendent pas C0b; C3/C4 peuvent être développés sous Windows, avec preuves
-multiplateformes requises avant activation CSV/JSON.
+**Prochaine action** : produire les preuves C0b sur chaque plateforme et le
+smoke one-file Windows lorsque PyInstaller est disponible. C0b Linux/macOS reste
+reporté (#137), sans résultat présumé; CSV/JSON et la clôture multiformat POSIX
+restent bloqués par C0b. `.txt`/`.sql` peuvent être livrés POSIX après validation
+propre sans attendre C0b (#139). C2/C3/C4 sont implémentés sous Windows, mais
+les capacités structurées restent désactivées.
 **Moment de traitement** : C0a Windows validé; C0b Linux/macOS reporté
 (décision #137). C0 reste ouvert pour CSV/JSON jusqu'à validation C0b; la
 livraison textuelle `.txt`/`.sql` n'en dépend pas (#139).
@@ -1506,34 +1514,40 @@ livraison textuelle `.txt`/`.sql` n'en dépend pas (#139).
 - **Étapes A et B** : terminées et arbitrées le 2026-11-25 par les décisions
   #135 et #136; Windows-first et arbitrages C1–C4 consignés par #137/#138;
   texte POSIX et contexte arbitrés par #139 le 2026-11-27.
-- **Étape C** : C1 livré sous Windows via l’API; C2–C4 restent à réaliser par
-  GO distincts. D (bouton et capacités) et D2 (rappel et contrôle à la sélection)
-  sont livrés; E reste à faire.
+- **Étape C** : C1 livré sous Windows; C2/C3/C4 implémentés et testés sous
+  Windows. Smoke PyInstaller one-file C3 et preuves multiplateformes restent
+  en attente. D (bouton et capacités) et D2 sont livrés; E reste à faire.
 - **Capacité actuelle** : Windows `user` reçoit `.md`/`.txt`; Windows `admin`
   reçoit aussi `.sql`. Linux/macOS ne reçoivent que `.md` tant que le drapeau
   explicite reste désactivé.
 - **Périmètre futur approuvé** : `.md`, `.txt`, `.csv`, `.json`, `.sql`;
   CSV/JSON structurés, Markdown/TXT/SQL textuels, aucun contenu exécuté.
 - **Version cible** : à déterminer.
-- **Prochaine action** : prochain GO à choisir par le Décideur après D3.
-- **Contexte (Option C, décision #139)** : jusqu’à ≈6 000 tokens, fichier entier;
-  au-delà, fiche ≈1 000 tokens et segments selon la question. CSV : 3–10 lignes
+- **Prochaine action** : produire les preuves C0b par plateforme et le smoke
+  one-file C3 dès que PyInstaller est disponible.
+- **Contexte (Option C, décision #139)** : parser et retrieval structurés
+  implémentés; jusqu’à ≈6 000 tokens, fichier entier, sinon fiche ≈1 000 tokens
+  et segments selon la question. Le plafond effectif du chat est actuellement
+  1 500 tokens; les budgets candidats #139 n’ont pas été recalibrés. CSV :
+  3–10 lignes
   par segment avec en-tête; JSON : élément de premier niveau avec JSON Pointer,
   subdivisé par enfants au besoin. Budget de départ : 6–9 segments (≈8 000
   tokens) et ≥12 000 tokens pour conversation/réponse; valeurs à réviser après
-  mesure réelle. D affiche le compte N/M des segments consultés, sans
-  troncature silencieuse. C2 vérifie l’adéquation de FTS5 aux segments/locators.
+  mesure réelle. C2 inclut le compte N/M dans le contexte transmis au modèle
+  sans troncature silencieuse; aucun indicateur N/M côté interface n’a été
+  ajouté. C2 a vérifié FTS5 pour les segments/locators sous Windows; la preuve
+  POSIX reste à faire.
 - **C1/C2** : peuvent avancer sans attendre C0b.
-- **C3/C4** : peuvent être développés sous Windows; preuves multiplateformes
-  requises avant livraison.
+- **C3/C4** : code développé et vérifié sous Windows; le smoke one-file C3 et
+  les preuves multiplateformes restent requis avant livraison.
 - **Conditions C** : tests adverses du pré-scan JSON avant `json.loads`;
   subprocess dédié, délai total envoi→terminaison, plafonds CSV candidats
   comptés avant analyse et packaging worker; preuves C0b avant activation
   CSV/JSON et clôture POSIX. Plafonds/budgets révisables après mesure réelle.
 - **Points de suivi** : livraison `.txt`/`.sql` POSIX après validation propre,
   sans attendre C0b; aucun format annoncé avant vérification.
-- **Autorisation** : C1 est terminé côté API Windows; le GO distinct suivant
-  est D. C2–C4 conservent leurs GO distincts.
+- **Autorisation** : les GO C2, C3 et C4 sont réalisés sous Windows; les preuves
+  de plateforme et le smoke empaqueté restent en attente.
 - **Références à lire dans l’ordre** : [présente section](#16-multiformat);
   [décision #135](../../.memory/decisions.md#2026-11-25-arbitrage-fonctionnel-du-premier-palier-multiformat);
   [décision #136](../../.memory/decisions.md#2026-11-25-arbitrage-des-conditions-techniques-multiformat);

@@ -413,6 +413,49 @@ def test_json_rejects_non_finite_numbers(bad_number: str) -> None:
         structured.extract_json_structured(bad_number)
 
 
+@pytest.mark.parametrize(
+    "escaped",
+    [
+        r"\u0000",
+        r"\u0001",
+        r"\u001f",
+        r"\u007f",
+        r"\u0080",
+        r"\u009f",
+        r"\ud800",
+        r"\udfff",
+    ],
+)
+def test_json_rejects_decoded_controls_and_unpaired_surrogates(escaped: str) -> None:
+    with pytest.raises(structured.StructuredError):
+        structured.extract_json_structured('{"value":"' + escaped + '"}')
+
+
+@pytest.mark.parametrize(
+    "escaped",
+    [
+        r"\u0000",
+        r"\u0001",
+        r"\u007f",
+        r"\u0080",
+        r"\u009f",
+        r"\ud800",
+        r"\udfff",
+    ],
+)
+def test_json_rejects_decoded_controls_and_surrogates_in_keys(escaped: str) -> None:
+    with pytest.raises(structured.StructuredError):
+        structured.extract_json_structured('{"' + escaped + '":1}')
+
+
+def test_json_accepts_escaped_whitespace_controls_and_valid_surrogate_pair() -> None:
+    doc = structured.extract_json_structured(
+        r'{"text":"tab\tline\nreturn\r","emoji":"\ud83d\ude00"}'
+    )
+
+    assert any("😀" in segment.content for segment in doc.segments)
+
+
 def test_small_structured_context_includes_original_document_in_full() -> None:
     source = '{"nom":"Citadelle"}'
     parsed = structured.extract_json_structured(source)

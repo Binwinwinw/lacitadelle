@@ -2,6 +2,22 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C4 — contrôles JSON décodés
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/nodes/extract_structured.py`,
+`dev/tests/test_chat_structured_documents.py`,
+`dev/tests/test_chat_documents.py`, `AGENTS.md`, `TODO.md`,
+`dev/docs/BACKLOG.md`, `dev/docs/ETAT-PROJET.md`,
+`dev/docs/PHASE16-RESTE.md`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : rejeter après décodage JSON NUL/C0 hors TAB/CR/LF, DEL, C1 et
+substituts isolés dans les clés comme dans les valeurs; vérifier l’absence de
+persistance et le nettoyage temporaire sur rejet.
+**Impact** : 128 tests ciblés passent; le test de profil modèle déjà connu est
+exclu. Suite complète : 542 succès, 13 échecs préexistants (mêmes échecs
+observés avant C3/C4); 555 cas collectés. Capacités CSV/JSON restent
+désactivées en attendant C0b; smoke PyInstaller one-file non exécuté (outil absent).
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C2-R2 — frontières JSON et locators
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

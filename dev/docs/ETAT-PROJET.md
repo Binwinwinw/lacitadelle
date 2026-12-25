@@ -105,11 +105,15 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   Le serveur reste l’autorité. Linux/macOS ne reçoivent que `.md` tant que le
   drapeau explicite est désactivé. C0b Linux/macOS reste reporté, sans résultat
   présumé; CSV/JSON attendent C0b. #139 permet `.txt`/`.sql` POSIX après
-  vérification propre. C2–C4 restent à réaliser; le prochain GO est à choisir.
+  vérification propre. C2/C3/C4 sont implémentés et testés sous Windows :
+  parseurs structurés, locators FTS5, worker borné, dispatch gelé et contrôles
+  JSON décodés. Les capacités CSV/JSON restent désactivées; C0b Linux/macOS et
+  le smoke one-file PyInstaller restent à vérifier. Le plafond documentaire
+  courant reste 1 500 tokens; les budgets candidats #139 ne sont pas recalibrés.
   `.md`, `.txt`, `.csv`, `.json` et `.sql` sont approuvés comme périmètre futur;
   CSV/JSON seront lus structurellement et Markdown/TXT/SQL comme texte non
   exécuté. L’option C de contexte est retenue avec valeurs de départ révisables;
-  C2 doit vérifier l’adéquation de FTS5 aux segments. Les README n'annoncent
+  C2 a vérifié l’adéquation de FTS5 aux segments sous Windows. Les README n'annoncent
   aucun format non vérifié. Aucun paquet, schéma ni dépendance n’est ajouté; la
   version cible reste à déterminer; le prochain GO est à choisir.
   Voir
@@ -162,7 +166,9 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
 
 1. Compléter l'alignement documentaire AIWorkflow / fichiers du chat dans les
    documents hors OBJECTIF.md et ETAT-PROJET.md.
-2. Réaliser C2–C4 du chantier 16-MULTIFORMAT.
+2. Valider C0b Linux/macOS et exécuter le smoke PyInstaller one-file Windows
+   lorsque PyInstaller est déjà disponible; ne pas activer CSV/JSON avant les
+   preuves requises.
 3. Planifier le nettoyage des dettes Ruff, tokenizer et logs.
 4. Auditer l'acteur authentifié dans l'audit SQL, au-delà du propriétaire.
 

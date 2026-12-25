@@ -164,7 +164,7 @@ def _finalize_sheet(sheet: dict[str, Any]) -> None:
 
 
 def _reject_invalid_text(text: str) -> None:
-    """Rejet préparatoire C4 : NUL, contrôles C0 hors TAB/CR/LF, DEL."""
+    """Rejette NUL, contrôles C0/C1, DEL et substituts isolés."""
     for char in text:
         code = ord(char)
         if code == 0:
@@ -174,6 +174,14 @@ def _reject_invalid_text(text: str) -> None:
         if code < 0x20 and char not in "\t\r\n":
             raise StructuredError(
                 f"Caractère de contrôle C0 rejeté (U+{code:04X})."
+            )
+        if 0x80 <= code <= 0x9F:
+            raise StructuredError(
+                f"Caractère de contrôle C1 rejeté (U+{code:04X})."
+            )
+        if 0xD800 <= code <= 0xDFFF:
+            raise StructuredError(
+                f"Substitut Unicode isolé rejeté (U+{code:04X})."
             )
 
 
@@ -196,10 +204,13 @@ def _reject_json_constant(value: str) -> None:
 def _validate_json_values(value: Any, depth: int = 0) -> None:
     if depth > 100:
         raise StructuredLimitError("Le document JSON est trop profondément imbriqué.")
+    if isinstance(value, str):
+        _reject_invalid_text(value)
     if isinstance(value, float) and not math.isfinite(value):
         raise StructuredError("Les nombres JSON doivent être finis.")
     if isinstance(value, dict):
-        for child in value.values():
+        for key, child in value.items():
+            _reject_invalid_text(key)
             _validate_json_values(child, depth + 1)
     elif isinstance(value, list):
         for child in value:
