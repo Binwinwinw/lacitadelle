@@ -629,8 +629,61 @@ def test_enabled_json_upload_is_parsed_in_worker_before_persistence(monkeypatch)
     assert upload_result["metadata"]["format"] == "json"
     assert document is not None
     stored = json.loads(document["content"])
-    assert stored["format"] == "json"
-    assert stored["segments"][0]["pointer"] == "/colour"
+    assert stored["source"] == '{"colour":"blue"}'
+    assert stored["document"]["format"] == "json"
+    assert stored["document"]["segments"][0]["pointer"] == "/colour"
+
+
+def test_structured_chat_retrieval_includes_matching_locator(monkeypatch):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+    source = json.dumps(
+        {
+            "special": {"value": "specialtarget"},
+            **{f"noise_{index}": f"unrelated-{index}" for index in range(1000)},
+        }
+    )
+
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            source.encode("utf-8"),
+        ) as response:
+            assert response.code == 201
+
+        with (
+            patch.object(
+                login_server,
+                "call_llamafile",
+                return_value="Found it.",
+            ) as call_model,
+            api_post(
+                opener,
+                base_url,
+                f"/api/sessions/{session_id}/messages",
+                token,
+                {"content": "specialtarget", "stream": False},
+            ) as response,
+        ):
+            assert response.code == 201
+
+    prompt = call_model.call_args.args[0][-1]["content"]
+    assert "JSON Pointer /special" in prompt
+    assert "specialtarget" in prompt
+    assert "unrelated-999" not in prompt
+    assert "1/1001 segments consultés" in prompt
 
 
 def test_structured_upload_timeout_returns_gateway_error_without_persisting(
@@ -705,6 +758,38 @@ def test_malformed_json_upload_returns_bad_request_without_persistence(monkeypat
             b'{"colour":}',
         ) as response:
             assert response.code == 400
+
+        assert citadelle_memory.get_conversation_document_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        ) is None
+
+
+def test_structured_upload_limit_returns_413_without_persistence(monkeypatch):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+    content = json.dumps("x" * 200_001).encode("utf-8")
+
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            content,
+        ) as response:
+            assert response.code == 413
 
         assert citadelle_memory.get_conversation_document_for_user(
             user_id,

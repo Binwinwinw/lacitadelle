@@ -336,12 +336,14 @@ def _handle_worker_request(request: bytes) -> dict[str, Any]:
         try:
             from .extract_structured import (
                 StructuredError,
+                StructuredLimitError,
                 extract_csv_structured,
                 extract_json_structured,
             )
         except ImportError:
             from extract_structured import (
                 StructuredError,
+                StructuredLimitError,
                 extract_csv_structured,
                 extract_json_structured,
             )
@@ -351,6 +353,13 @@ def _handle_worker_request(request: bytes) -> dict[str, Any]:
             else extract_json_structured
         )
         document = parser(content)
+    except StructuredLimitError as exc:
+        return {
+            "version": PROTOCOL_VERSION,
+            "ok": False,
+            "category": "limit",
+            "error": str(exc)[:1024],
+        }
     except StructuredError as exc:
         return {
             "version": PROTOCOL_VERSION,

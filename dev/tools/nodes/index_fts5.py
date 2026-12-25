@@ -105,6 +105,74 @@ def index_fts5(
     return len(chunks)
 
 
+def index_fts5_segments(
+    conn: sqlite3.Connection,
+    path: str | Path,
+    segments: list[dict[str, object]],
+) -> int:
+    """Indexe les segments en conservant leur JSON Pointer ou plage de lignes."""
+    if not isinstance(conn, sqlite3.Connection):
+        raise TypeError("conn doit être une connexion SQLite.")
+    if not isinstance(segments, list):
+        raise TypeError("segments doit être une liste.")
+
+    rows: list[tuple[str, str, str]] = []
+    for segment_index, segment in enumerate(segments):
+        if not isinstance(segment, dict):
+            raise TypeError("Chaque segment doit être un dictionnaire.")
+        content = segment.get("content")
+        pointer = segment.get("pointer")
+        line_start = segment.get("line_start")
+        line_end = segment.get("line_end")
+        if not isinstance(content, str) or not content:
+            raise ValueError("Chaque segment doit contenir du texte.")
+        if not isinstance(pointer, str):
+            raise ValueError("Chaque segment doit avoir un locator texte.")
+        if any(
+            value is not None
+            and (isinstance(value, bool) or not isinstance(value, int) or value < 0)
+            for value in (line_start, line_end)
+        ):
+            raise ValueError("Les lignes du locator doivent être positives.")
+        for chunk_index, chunk in enumerate(chunk_by_paragraph(content)):
+            rows.append(
+                (
+                    chunk,
+                    str(path),
+                    json.dumps(
+                        {
+                            "segment": segment_index,
+                            "chunk": chunk_index,
+                            "pointer": pointer,
+                            "line_start": line_start,
+                            "line_end": line_end,
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
+            )
+
+    owns_transaction = not conn.in_transaction
+    if owns_transaction:
+        conn.execute("BEGIN")
+    conn.execute("SAVEPOINT workflow_index_fts5_segments")
+    try:
+        _ensure_table(conn)
+        conn.execute("DELETE FROM documents_fts WHERE path = ?", (str(path),))
+        conn.executemany(
+            "INSERT INTO documents_fts (content, path, metadata) VALUES (?, ?, ?)",
+            rows,
+        )
+        conn.execute("RELEASE workflow_index_fts5_segments")
+    except sqlite3.Error:
+        conn.execute("ROLLBACK TO workflow_index_fts5_segments")
+        conn.execute("RELEASE workflow_index_fts5_segments")
+        if owns_transaction:
+            conn.rollback()
+        raise
+    return len(rows)
+
+
 def normalize_query(query: str) -> str:
     """Ajoute aux termes les formes singulières courantes pour FTS5."""
     if not isinstance(query, str):

@@ -13,13 +13,14 @@ V3.1 fonctionnelle localement. La distribution source-only prend en charge
 Windows, Linux et macOS via `install.py`/`lancer.py` et les wrappers natifs.
 Un build PyInstaller Windows autonome est disponible; il télécharge runtime et
 GGUF au premier lancement et conserve les données sous `%APPDATA%\LaCitadelle\`.
-La suite compte 460 tests permanents et `.memory/decisions.md` 148 décisions.
+La suite contient 534 cas de test collectés; `.memory/decisions.md` comporte
+148 décisions.
 V3.0/V3.1 désignent les versions du périmètre d'authentification.
 
-<!-- Décisions comptées le 2026-12-01; 460 tests = suite complète
-DEV-CONFIG-LOCAL-2 du 2026-12-01. Référence précédente : 440 tests et
-143 décisions (DEV-JOURNAL-V15). D3 avait 418 tests. Sources :
-.memory/decisions.md + dernier pytest -q. -->
+<!-- Décisions comptées le 2026-12-01; 534 cas vérifiés par pytest
+--collect-only le 2026-12-25. Dernière suite complète observée avant les lots
+C3 et C2 complémentaires : 494 succès, 13 échecs préexistants. Le résultat
+des vérifications ciblées est consigné dans JOURNALDESMODIFS.md. -->
 
 ## Références projet
 

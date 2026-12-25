@@ -34,6 +34,15 @@ def test_invalid_document_is_a_bounded_worker_rejection() -> None:
         worker.run_structured_worker("json", b"{invalid")
 
 
+def test_document_limit_is_returned_as_limit_rejection() -> None:
+    content = json.dumps("x" * 200_001).encode("utf-8")
+
+    with pytest.raises(worker.StructuredWorkerRejected) as error:
+        worker.run_structured_worker("json", content)
+
+    assert error.value.category == "limit"
+
+
 def test_unsupported_format_is_rejected_before_spawning() -> None:
     with patch.object(worker.subprocess, "Popen") as popen:
         with pytest.raises(worker.StructuredWorkerProtocolError):

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from dev.tools.nodes.index_fts5 import (
     chunk_by_paragraph,
     index_fts5,
+    index_fts5_segments,
     normalize_query,
     rerank,
     search_fts5,
@@ -85,6 +87,40 @@ def test_search_fts5_matches_irregular_plural_to_singular() -> None:
     content = results[0]["content"]
     assert isinstance(content, str)
     assert "cheval" in content
+    conn.close()
+
+
+def test_index_fts5_segments_preserves_locators_and_segment_coverage() -> None:
+    conn = sqlite3.connect(":memory:")
+    segments = [
+        {
+            "pointer": "/departments/0",
+            "content": "budget specialtarget",
+            "line_start": None,
+            "line_end": None,
+        },
+        {
+            "pointer": "",
+            "content": "csv specialtarget",
+            "line_start": 21,
+            "line_end": 30,
+        },
+    ]
+
+    count = index_fts5_segments(conn, "conversation-document", segments)
+    rows = conn.execute(
+        "SELECT metadata FROM documents_fts ORDER BY rowid"
+    ).fetchall()
+    result = search_fts5(conn, "budget")
+    csv_result = search_fts5(conn, "csv")
+
+    assert count == 2
+    assert [json.loads(row[0])["segment"] for row in rows] == [0, 1]
+    assert result[0]["metadata"]["pointer"] == "/departments/0"
+    assert result[0]["metadata"]["line_start"] is None
+    assert csv_result[0]["metadata"]["pointer"] == ""
+    assert csv_result[0]["metadata"]["line_start"] == 21
+    assert csv_result[0]["metadata"]["line_end"] == 30
     conn.close()
 
 

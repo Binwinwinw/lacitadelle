@@ -47,7 +47,7 @@ from nodes.extract_text import (
     ExtractTextError,
     extract_markdown_document,
 )
-from nodes.index_fts5 import index_fts5, search_fts5
+from nodes.index_fts5 import index_fts5, index_fts5_segments, search_fts5
 from nodes.structured_worker import (
     StructuredWorkerError,
     StructuredWorkerRejected,
@@ -75,6 +75,7 @@ MAX_CHAT_BODY_BYTES = MAX_CHAT_CHARS * 12 + 512
 MAX_DOCUMENT_CONTEXT_TOKENS = 1_500
 MAX_DOCUMENT_CONTEXT_CHARS = MAX_DOCUMENT_CONTEXT_TOKENS * 4
 MAX_DOCUMENT_PASSAGES = 12
+MAX_STRUCTURED_DOCUMENT_PASSAGES = 9
 CHAT_RESPONSE_TRUNCATION_MARKER = (
     "\n\n[Réponse tronquée : limite de génération atteinte.]"
 )
@@ -199,7 +200,10 @@ def _extract_chat_upload(
             )
             result = (
                 json.dumps(
-                    structured_document,
+                    {
+                        "source": file_content.decode("utf-8", errors="strict"),
+                        "document": structured_document,
+                    },
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ),
@@ -594,8 +598,18 @@ def _send_sse_event(
 def _build_document_context(
     document_content: str,
     question: str,
+    document_metadata: dict[str, Any] | None = None,
 ) -> tuple[str, bool]:
     """Construit un contexte complet court ou des passages FTS5 limités."""
+    if (
+        isinstance(document_metadata, dict)
+        and document_metadata.get("format") in {"csv", "json"}
+    ):
+        return _build_structured_document_context(
+            document_content,
+            question,
+            document_metadata["format"],
+        )
     if len(document_content) <= MAX_DOCUMENT_CONTEXT_CHARS:
         return document_content, False
 
@@ -630,6 +644,107 @@ def _build_document_context(
             True,
         )
     return "".join(excerpts), True
+
+
+def _build_structured_document_context(
+    stored_content: str,
+    question: str,
+    file_format: str,
+) -> tuple[str, bool]:
+    try:
+        stored = json.loads(stored_content)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Le document structuré enregistré est invalide.") from exc
+    if (
+        not isinstance(stored, dict)
+        or set(stored) != {"source", "document"}
+        or not isinstance(stored["source"], str)
+        or not isinstance(stored["document"], dict)
+    ):
+        raise ValueError("Le document structuré enregistré est invalide.")
+    source = stored["source"]
+    document = stored["document"]
+    segments = document.get("segments")
+    sheet = document.get("sheet")
+    if (
+        document.get("format") != file_format
+        or not isinstance(document.get("is_partial"), bool)
+        or not isinstance(segments, list)
+        or not isinstance(sheet, dict)
+        or any(
+            not isinstance(segment, dict)
+            or not isinstance(segment.get("content"), str)
+            or not isinstance(segment.get("pointer"), str)
+            for segment in segments
+        )
+    ):
+        raise ValueError("Le document structuré enregistré est invalide.")
+
+    if not document["is_partial"] and len(source) <= MAX_DOCUMENT_CONTEXT_CHARS:
+        return source, False
+
+    sheet_context = (
+        f"Fiche {file_format.upper()} : "
+        + json.dumps(sheet, ensure_ascii=False, separators=(",", ":"))
+    )
+    coverage = (
+        f"Analyse partielle : {len(segments)}/{len(segments)} segments consultés."
+    )
+    remaining = MAX_DOCUMENT_CONTEXT_CHARS - len(sheet_context) - len(coverage) - 4
+    if remaining < 0:
+        raise ValueError("La fiche structurée dépasse le budget documentaire.")
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        index_fts5_segments(conn, "structured-document", segments)
+        passages = search_fts5(
+            conn,
+            question,
+            top_n=MAX_STRUCTURED_DOCUMENT_PASSAGES,
+        )
+    finally:
+        conn.close()
+
+    excerpts: list[str] = []
+    selected: set[int] = set()
+    for passage in passages:
+        metadata = passage.get("metadata")
+        if not isinstance(metadata, dict):
+            continue
+        segment_index = metadata.get("segment")
+        if (
+            isinstance(segment_index, bool)
+            or not isinstance(segment_index, int)
+            or not 0 <= segment_index < len(segments)
+            or segment_index in selected
+        ):
+            continue
+        segment = segments[segment_index]
+        if file_format == "json":
+            locator = f"JSON Pointer {segment['pointer'] or '/'}"
+        elif isinstance(segment.get("line_start"), int) and isinstance(
+            segment.get("line_end"), int
+        ):
+            locator = (
+                f"CSV lignes {segment['line_start']}–{segment['line_end']}"
+            )
+        else:
+            locator = "CSV en-tête"
+        block = f"{locator}\n{segment['content']}"
+        separator = "\n\n" if excerpts else ""
+        if len(block) + len(separator) > remaining:
+            continue
+        excerpts.append(separator + block)
+        remaining -= len(block) + len(separator)
+        selected.add(segment_index)
+
+    coverage = (
+        f"Analyse partielle : {len(selected)}/{len(segments)} segments consultés."
+    )
+    context = sheet_context + "\n\n" + coverage
+    if excerpts:
+        context += "\n\n" + "".join(excerpts)
+    return context, True
 
 
 def _build_document_user_content(
@@ -1096,8 +1211,9 @@ def handle_post_message(
             document_context, is_partial = _build_document_context(
                 document_content,
                 content,
+                document["metadata"],
             )
-        except sqlite3.Error as exc:
+        except (sqlite3.Error, ValueError) as exc:
             sys.stderr.write(
                 "[chat-document] scoped retrieval failed "
                 f"({type(exc).__name__})\n"

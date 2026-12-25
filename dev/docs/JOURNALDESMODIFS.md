@@ -2,6 +2,23 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C2-R — locators FTS5 et contexte structuré
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `AGENTS.md`, `dev/tools/nodes/extract_structured.py`,
+`dev/tools/nodes/index_fts5.py`, `dev/tools/nodes/structured_worker.py`,
+`dev/tools/chat.py`, `dev/tests/test_chat_structured_documents.py`,
+`dev/tests/test_nodes_fts5_improve.py`, `dev/tests/test_structured_worker.py`,
+`dev/tests/test_chat_documents.py`, `dev/docs/JOURNALDEBORD.md`, ce journal.
+**Raison** : préserver les champs CSV quotés et les limites en octets, borner
+l’expansion de segments, enrichir la fiche, préserver JSON Pointer/plages de
+lignes dans FTS5 et utiliser le document complet ou des extraits localisés.
+**Impact** : 107 tests ciblés passent; le test de profil modèle déjà connu est
+deselected. Capacités CSV/JSON toujours désactivées par défaut. La suite compte
+534 cas collectés. Le plafond documentaire existant (1 500 tokens) est
+conservé; les budgets candidats #139 ne sont pas réévalués ici. Le smoke
+PyInstaller reste bloqué faute de PyInstaller.
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C3b — dispatch gelé et API worker
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

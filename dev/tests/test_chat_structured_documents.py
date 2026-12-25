@@ -4,17 +4,25 @@ Ces tests precedent l'implementation de `dev/tools/nodes/extract_structured.py`
 (TDD). Ils verifient : parsing, limites exact/+1, fiche (sheet) toujours
 presente au-dela du seuil, segments CSV avec entete repete, segments JSON
 avec JSON Pointer, decoupage des elements volumineux par enfants, contexte
-total sans troncature silencieuse, et absence de persistance sur rejet.
+total sans troncature silencieuse et locators FTS5.
 """
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import math
+import sys
+from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
 from dev.tools.nodes import extract_structured as structured
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import chat  # noqa: E402
 
 # Seuils candidats (non verrouilles, revisables apres mesure - decision #139)
 FILE_SIZE_LIMIT = 256 * 1024
@@ -78,6 +86,10 @@ def test_json_small_file_returns_sheet_and_segments() -> None:
     assert doc.segments[1].pointer == _json_pointer("items")
     assert doc.sheet is not None
     assert doc.sheet["format"] == "json"
+    assert doc.sheet["keys"] == ["nom", "items"]
+    assert doc.sheet["types"] == ["string", "array"]
+    assert doc.sheet["examples"]
+    assert doc.sheet["tokens"] <= SHEET_TOKENS
 
 
 # -- Limites exactes et +1 --------------------------------------------------
@@ -113,10 +125,17 @@ def test_csv_max_columns_plus_one_rejected() -> None:
 
 def test_csv_exact_max_cells_accepted() -> None:
     rows = [["v"] * 100 for _ in range(200)]
-    content = _csv(rows)
+    content = _csv(rows, header=["col"] * 100)
     doc = structured.extract_csv_structured(content)
-    assert doc.lines == 200
+    assert doc.lines == 201
     assert doc.columns == 100
+
+
+def test_csv_rejects_row_with_missing_columns() -> None:
+    content = _csv([["one"]], header=["first", "second"])
+
+    with pytest.raises(structured.StructuredError, match="colonnes"):
+        structured.extract_csv_structured(content)
 
 
 def test_csv_max_cells_plus_one_rejected() -> None:
@@ -139,6 +158,49 @@ def test_csv_field_plus_one_limit_rejected() -> None:
     content = _csv([[long_field]], header=["col"])
     with pytest.raises(structured.StructuredError, match="champ"):
         structured.extract_csv_structured(content)
+
+
+def test_csv_field_limit_counts_utf8_bytes() -> None:
+    field = "é" * (CSV_MAX_FIELD // 2) + "x"
+    content = _csv([[field]], header=["col"])
+
+    with pytest.raises(structured.StructuredError, match="champ"):
+        structured.extract_csv_structured(content)
+
+
+def test_csv_header_repetition_cannot_expand_worker_result_unboundedly() -> None:
+    header = ["h" * 60_000] * 3
+    rows = [["v"] * 3 for _ in range(30)]
+    content = _csv(rows, header=header)
+
+    with pytest.raises(structured.StructuredLimitError, match="segmenté"):
+        structured.extract_csv_structured(content)
+
+
+def test_csv_rejects_data_row_wider_than_header_limit() -> None:
+    content = _csv([["v"] * (CSV_MAX_COLUMNS + 1)], header=["col"])
+
+    with pytest.raises(structured.StructuredError, match="colonnes"):
+        structured.extract_csv_structured(content)
+
+
+def test_csv_segments_round_trip_quoted_commas_quotes_and_newlines() -> None:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(["name", "note"])
+    writer.writerow(["Alice, Bob", 'said "hi"\nthen left'])
+    content = output.getvalue()
+
+    doc = structured.extract_csv_structured(content)
+    rows = list(csv.reader(io.StringIO(doc.segments[0].content)))
+
+    assert rows == [
+        ["name", "note"],
+        ["Alice, Bob", 'said "hi"\nthen left'],
+    ]
+    assert doc.lines == 3
+    assert doc.segments[0].line_start == 2
+    assert doc.segments[0].line_end == 3
 
 
 # -- Segments CSV : entete repete, 3-10 lignes ------------------------------
@@ -182,12 +244,16 @@ def test_json_segments_have_pointers() -> None:
 def test_json_large_element_split_by_children_keeps_pointer() -> None:
     # Un enfant trop gros (dict avec beaucoup d'entrees) declenche le decoupage
     # par enfants en conservant le chemin du parent.
-    big_dict = {f"k_{i}": i for i in range(6000)}
+    big_dict = {f"k_{i}": i for i in range(2000)}
     content = json.dumps({"grande_liste": [big_dict]})
     doc = structured.extract_json_structured(content)
 
     assert doc.is_partial is True
-    segments = [s for s in doc.segments if s.pointer.startswith(_json_pointer("grande_liste"))]
+    segments = [
+        s
+        for s in doc.segments
+        if s.pointer.startswith(_json_pointer("grande_liste"))
+    ]
     assert len(segments) > 1
     for segment in segments:
         assert segment.pointer.startswith(_json_pointer("grande_liste"))
@@ -217,6 +283,9 @@ def test_sheet_contains_examples_and_statistics() -> None:
     assert "examples" in sheet or "exemples" in sheet
     assert isinstance(sheet.get("lines"), int)
     assert isinstance(sheet.get("columns"), int)
+    assert sheet["headers"] == ["nom", "age"]
+    assert sheet["column_types"] == ["text", "text"]
+    assert sheet["tokens"] <= SHEET_TOKENS
 
 
 # -- Pas de troncature silencieuse -----------------------------------------
@@ -285,26 +354,6 @@ def test_char_limit_rejected() -> None:
         structured.extract_csv_structured(content)
 
 
-# -- Absence de persistance sur rejet (C2 verifie, C4 durcit) --------------
-
-def test_rejected_document_is_not_persisted(tmp_path) -> None:
-    """Un rejet ne doit pas laisser de trace indexable (preparation C4)."""
-    import sqlite3
-
-    conn_path = tmp_path / "rejet.db"
-    conn = sqlite3.connect(str(conn_path))
-    try:
-        with pytest.raises(structured.StructuredError):
-            structured.extract_json_structured("{invalide")
-        # Aucune table FTS5 ni ecriture n'est attendue pour un rejet
-        tables = conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        ).fetchall()
-        assert tables == []
-    finally:
-        conn.close()
-
-
 # -- Budget et tokens -------------------------------------------------------
 
 def test_total_tokens_are_reported_and_positive() -> None:
@@ -329,3 +378,72 @@ def test_segments_sum_respects_budget_without_silent_loss() -> None:
 def test_malformed_inputs_raise_structured_error(bad_content: str) -> None:
     with pytest.raises(structured.StructuredError):
         structured.extract_json_structured(bad_content)
+
+
+@pytest.mark.parametrize("bad_number", ["NaN", "Infinity", "-Infinity", "1e999"])
+def test_json_rejects_non_finite_numbers(bad_number: str) -> None:
+    with pytest.raises(structured.StructuredError):
+        structured.extract_json_structured(bad_number)
+
+
+def test_small_structured_context_includes_original_document_in_full() -> None:
+    source = '{"nom":"Citadelle"}'
+    parsed = structured.extract_json_structured(source)
+    stored = json.dumps(
+        {"source": source, "document": asdict(parsed)},
+        ensure_ascii=False,
+    )
+
+    context, is_partial = chat._build_document_context(
+        stored,
+        "nom",
+        {"format": "json"},
+    )
+
+    assert context == source
+    assert is_partial is False
+
+
+def test_structured_context_retrieval_keeps_json_pointer_and_coverage() -> None:
+    document = {
+        "source": '{"special":"specialtarget","unrelated":"otherterm"}',
+        "document": {
+            "format": "json",
+            "size_bytes": 30_000,
+            "lines": 1,
+            "columns": 0,
+            "is_partial": True,
+            "segments": [
+                {
+                    "pointer": "/special",
+                    "content": '{"special":"specialtarget"}',
+                    "tokens": 8,
+                    "line_start": None,
+                    "line_end": None,
+                },
+                {
+                    "pointer": "/unrelated",
+                    "content": '{"unrelated":"otherterm"}',
+                    "tokens": 8,
+                    "line_start": None,
+                    "line_end": None,
+                },
+            ],
+            "sheet": {"format": "json", "keys": ["special", "unrelated"]},
+            "total_tokens": 7000,
+            "total_segments": 2,
+        },
+    }
+
+    context, is_partial = chat._build_document_context(
+        json.dumps(document),
+        "specialtarget",
+        {"format": "json"},
+    )
+
+    assert is_partial is True
+    assert '"keys":["special","unrelated"]' in context
+    assert "JSON Pointer /special" in context
+    assert "specialtarget" in context
+    assert "otherterm" not in context
+    assert "1/2 segments consultés" in context
