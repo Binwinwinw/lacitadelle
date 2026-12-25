@@ -2,6 +2,19 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C3A — protocole worker borné
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/nodes/structured_worker.py`,
+`dev/tests/test_structured_worker.py`, `dev/docs/JOURNALDEBORD.md` et ce
+journal.
+**Raison** : isoler le parsing CSV/JSON dans un subprocess avec protocole
+versionné, requête/réponse bornées, deadline couvrant l’envoi, le traitement,
+la réponse et la sortie du processus; tuer et récolter l’enfant bloqué.
+**Impact** : 8 tests worker et les 31 tests C2 passent; aucun format n’est
+encore ajouté aux capacités d’upload. Smoke PyInstaller et intégration API
+restent à faire.
+
 ## [2026-12-25] 16-DOC-RELEASE-NOTES — section v3.1.0 dans RELEASE-NOTES.md
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
