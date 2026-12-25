@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] 16-FIX-WHITELIST-UX — message d'erreur précis pour whitelist invalide
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/admin.py`, `dev/docs/JOURNALDEBORD.md`, ce journal.
+
+**Raison** : remplacer le message générique « Chaque modèle doit être un fichier GGUF existant et non vide » par un message qui précise le chemin du modèle incriminé et la raison exacte du rejet (introuvable, extension non .gguf, ce n'est pas un fichier, fichier vide). Cela améliore l'UX de la page de réglages admin lors de la saisie manuelle de modèles autorisés.
+
+**Impact** : changement de code uniquement (affichage d'erreur HTTP 400), aucun changement de base de données ni de modèle. Les 12 tests de `test_admin_model.py` passent (dont `test_post_allowed_models_validates_and_saves_paths` qui vérifie `"gguf" in error.lower()`). 2 échecs préexistants sur `restore_previous_model` sont indépendants de ce changement.
+
 ## [2026-12-25] Vérification SQLite en lecture seule — whitelist déjà propre
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

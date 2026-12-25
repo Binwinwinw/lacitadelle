@@ -227,18 +227,34 @@ def handle_post_api_settings_allowed_models(
                 HTTPStatus.BAD_REQUEST,
             )
             return
+        raw_path = model_path.strip()
         try:
-            path = Path(model_path.strip()).expanduser().resolve(strict=True)
-            if (
-                path.suffix.lower() != ".gguf"
-                or not path.is_file()
-                or path.stat().st_size <= 0
-            ):
-                raise ValueError("not a non-empty GGUF file")
-        except (OSError, RuntimeError, ValueError):
+            path = Path(raw_path).expanduser().resolve(strict=True)
+        except (OSError, RuntimeError):
             error_response(
                 handler,
-                "Chaque modèle doit être un fichier GGUF existant et non vide",
+                f"« {raw_path} » n'est pas un fichier GGUF valide : le fichier est introuvable",
+                HTTPStatus.BAD_REQUEST,
+            )
+            return
+        if path.suffix.lower() != ".gguf":
+            error_response(
+                handler,
+                f"« {raw_path} » n'est pas un fichier GGUF valide : l'extension doit être .gguf",
+                HTTPStatus.BAD_REQUEST,
+            )
+            return
+        if not path.is_file():
+            error_response(
+                handler,
+                f"« {raw_path} » n'est pas un fichier GGUF valide : ce n'est pas un fichier",
+                HTTPStatus.BAD_REQUEST,
+            )
+            return
+        if path.stat().st_size <= 0:
+            error_response(
+                handler,
+                f"« {raw_path} » n'est pas un fichier GGUF valide : le fichier est vide",
                 HTTPStatus.BAD_REQUEST,
             )
             return
