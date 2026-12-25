@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] UX-Whitelist-Date — colonne « Date d'ajout » sur la whitelist
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/tools/web/settings.html`, `dev/docs/JOURNALDEBORD.md`, ce journal.
+
+**Raison** : ajouter l'affichage de la date d'ajout de chaque modèle dans la liste des modèles autorisés (page Réglages, section Modèles autorisés). La date est mémorisée dans `localStorage` (clé `citadelle_allowed_models_added_at`) pour éviter de modifier le contrat API `GET /api/settings/allowed_models` (qui reste `{"models": [...]}` et conserve la compatibilité avec les tests existants). Les dates sont nettoyées quand un modèle sort de la whitelist.
+
+**Impact** : changement frontend uniquement (affichage), aucun changement backend, base de données ni modèle. 15 tests OK sur `test_settings_ui.py` + `test_admin_model.py` (2 échecs préexistants sur `restore_previous_model`, indépendants).
+
 ## [2026-12-25] 16-FIX-WHITELIST-UX — message d'erreur précis pour whitelist invalide
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

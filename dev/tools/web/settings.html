@@ -170,6 +170,33 @@
             'meta[name="csrf-token"]',
         ).content;
 
+        const ADDED_AT_KEY = "citadelle_allowed_models_added_at";
+
+        function readAddedAt() {
+            try {
+                return JSON.parse(localStorage.getItem(ADDED_AT_KEY) || "{}");
+            } catch (error) {
+                return {};
+            }
+        }
+
+        function writeAddedAt(map) {
+            try {
+                localStorage.setItem(ADDED_AT_KEY, JSON.stringify(map));
+            } catch (error) {
+                // localStorage indisponible : on ignore silencieusement
+            }
+        }
+
+        function addedAtFor(modelPath) {
+            const map = readAddedAt();
+            const date = map[modelPath];
+            if (!date) {
+                return "date inconnue";
+            }
+            return new Date(date).toLocaleString("fr-FR");
+        }
+
         function csrfHeaders(headers = {}) {
             return { ...headers, "X-CSRF-Token": csrfToken };
         }
@@ -288,6 +315,10 @@
                 modelName.textContent =
                     modelPath.split(/[\\/]/).pop() || modelPath;
                 modelName.title = modelPath;
+                const addedAt = document.createElement("time");
+                addedAt.className = "model-added-at";
+                addedAt.textContent = addedAtFor(modelPath);
+                addedAt.title = "Ajouté le " + addedAt.textContent;
                 const copyButton = document.createElement("button");
                 copyButton.type = "button";
                 copyButton.className = "btn-copier settings-save";
@@ -316,7 +347,7 @@
                     const badge = document.createElement("span");
                     badge.className = "model-active-badge";
                     badge.textContent = "🟢 Actif";
-                    item.append(removeButton, modelName, badge, copyButton);
+                    item.append(removeButton, modelName, addedAt, badge, copyButton);
                 } else {
                     const useButton = document.createElement("button");
                     useButton.type = "button";
@@ -355,7 +386,7 @@
                             alert("Erreur réseau.");
                         }
                     });
-                    item.append(removeButton, modelName, copyButton, useButton);
+                    item.append(removeButton, modelName, addedAt, copyButton, useButton);
                 }
                 allowedModelsList.appendChild(item);
             }
@@ -415,6 +446,20 @@
                 if (!Array.isArray(result.models)) {
                     throw new Error("Liste des modèles invalide.");
                 }
+                const now = new Date().toISOString();
+                const addedAtMap = readAddedAt();
+                for (const modelPath of result.models) {
+                    if (!addedAtMap[modelPath]) {
+                        addedAtMap[modelPath] = now;
+                    }
+                }
+                // Retire l'entrée si le modèle disparaît de la whitelist
+                for (const path of Object.keys(addedAtMap)) {
+                    if (!result.models.includes(path)) {
+                        delete addedAtMap[path];
+                    }
+                }
+                writeAddedAt(addedAtMap);
                 allowedModels = result.models;
                 renderAllowedModels();
                 allowedModelsStatus.textContent = "Liste enregistrée.";
