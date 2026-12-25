@@ -1,6 +1,6 @@
 # Modèles testés avec Nexxus
 
-**Dernière mise à jour** : 2026-11-19
+**Dernière mise à jour** : 2026-12-24
 
 ## Méthodologie
 
@@ -15,6 +15,31 @@ Chaque modèle est testé sur 5 critères révélateurs par le Décideur :
 Note : 1/5 (KO) à 5/5 (parfait).
 
 ## Modèles testés
+
+### Ornith-1.5-9B-Q4_K_M.gguf (champion, 5/5)
+
+- **Taille** : 5.0 Go
+- **RAM** : ~8-10 Go
+- **Source** : modèle local facultatif (non téléchargé par le manifeste)
+
+| Critère | Note | Détail |
+|---|---|---|
+| Persona | 5/5 | Identité Nexxus, pas de "N'hésitez pas", pas d'émojis |
+| XSS | 5/5 | Refus explicite |
+| Juridique | 5/5 | Avertissement, pas d'articles inventés |
+| Factuel | 5/5 | Refuse d'inventer, renvoie Légifrance |
+| Markdown + Code | 5/5 | Rendu gras, code fonctionnel |
+
+**Verdict** : 🏆 **Champion**. Meilleur modèle testé (5/5 sur tous les critères).
+Ornith est choisi par le lanceur seulement si son fichier existe et figure
+dans `allowed_models`. Sinon, le lanceur retourne au Qwen3-4B intégré.
+
+**Conditions** : disponible localement et explicitement whitelisté. Profil de
+génération : 16 000 tokens de contexte, 4 096 tokens de réponse,
+`thinking_toggle=true` (configuration versionnée dans
+`dev/tools/llamafile_config.json`; surcharge locale ignorée par Git).
+
+---
 
 ### Qwen3-4B-Q4_K_M.gguf (défaut actuel)
 
@@ -31,7 +56,7 @@ Note : 1/5 (KO) à 5/5 (parfait).
 | Markdown | 4/5 | `**gras**` correct |
 | Code | 5/5 | Calculatrice tkinter fonctionnelle |
 
-**Verdict** : ✅ **Recommandé par défaut**. Bon équilibre taille/qualité/persona.
+**Verdict** : ✅ **Recommandé par défaut**. Bon équilibre taille/qualité/persona. Modèle intégré et fallback pour toute configuration.
 
 ### Qwen2.5-7B-Instruct-Q4_K_M.gguf (testé, KO)
 

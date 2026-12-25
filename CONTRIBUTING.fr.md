@@ -31,9 +31,8 @@ configuration, la validation, le téléchargement et la réparation.
 python -m pytest
 ```
 
-Dernière exécution documentée : **313 tests passés le 2026-11-23 (GO 18)**.
-Il s’agit d’un résultat historique, pas d’une exécution des tests dans le
-GO 19. Consultez [ETAT-PROJET.md](./dev/docs/ETAT-PROJET.md) pour l’état daté
+Dernière exécution documentée : **460 tests passés le 2026-12-01 (GO DEV-CONFIG-LOCAL-2)**.
+Consultez [ETAT-PROJET.md](./dev/docs/ETAT-PROJET.md) pour l’état daté
 du projet. Les tests ciblés des helpers HTTP peuvent aussi être lancés avec :
 
 ```powershell

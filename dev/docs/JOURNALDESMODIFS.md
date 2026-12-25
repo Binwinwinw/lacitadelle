@@ -2,6 +2,18 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-24] Écarts documentaires #1 et #2 — compteurs de tests et MODELES-TESTES
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `CONTRIBUTING.md`, `CONTRIBUTING.fr.md`, `dev/docs/MODELES-TESTES.md`, ce journal.
+
+**Raison** : corriger deux écarts documentaires relevés dans `ETAT-PROJET.md` :
+1. `CONTRIBUTING.md` / `.fr.md` indiquaient encore "313 tests passés le 2026-11-23 (GO 18)"; mis à jour à "460 tests passés le 2026-12-01 (GO DEV-CONFIG-LOCAL-2)".
+2. `MODELES-TESTES.md` daté du 2026-11-19 manquait de la section détaillée d'Ornith-1.5-9B (champion 5/5, présent dans le bilan tests live mais sans sa propre section). Section Ornith ajoutée, date mise à jour au 2026-12-24, profil de génération (16 000/4 096) et conditions de sélection documentés.
+
+**Impact** : documentation uniquement; aucun changement de code ni de test.
+
 ## [2026-12-24] Clôture de session — alignement dépôt distant
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.

@@ -32,8 +32,7 @@ validation, download, and repair behavior.
 python -m pytest
 ```
 
-Last documented run: **313 tests passed on 2026-11-23 (GO 18)**. This is a
-historical result, not a test run for GO 19. See
+Last documented run: **460 tests passed on 2026-12-01 (GO DEV-CONFIG-LOCAL-2)**. See
 [ETAT-PROJET.md](./dev/docs/ETAT-PROJET.md) for the dated project status.
 The focused HTTP helper checks can also be run with:
 
