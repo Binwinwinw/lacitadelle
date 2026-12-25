@@ -97,8 +97,9 @@ décisions et objectifs du projet.
   FTS5 avec locators, worker subprocess borné, dispatch gelé, validation des
   contrôles JSON décodés et nettoyage après rejet. 128 tests ciblés passent;
   un test de profil modèle connu est exclu. Suite complète : 542 succès et 13
-  échecs préexistants identiques aux domaines déjà signalés. Le smoke one-file
-  C3 n’a pas été exécuté : PyInstaller absent, aucun paquet installé.
+  échecs préexistants identiques aux domaines déjà signalés. Build one-file et
+  smoke du worker réussis avec PyInstaller 6.22.3 du `.venv`, dans un temporaire;
+  l’EXE release existant n’a pas été écrasé. Le démarrage complet reste non testé.
   Linux/macOS ne reçoivent que `.md`; C0b reste reporté, sans résultat présumé.
   CSV/JSON restent désactivés et bloqués par C0b; les preuves multiplateformes
   restent à produire.
@@ -130,8 +131,8 @@ décisions et objectifs du projet.
   [décision #136](../../.memory/decisions.md#2026-11-25-arbitrage-des-conditions-techniques-multiformat) et les
   [invariants #134](../../.memory/decisions.md#2026-11-24-cadrage-documentaire-du-chantier-16-multiformat) et la
   [spécification du premier incrément](./SPEC-FICHIERS-CHAT.md).
-- **Prochaine action** : obtenir les preuves C0b sur Linux/macOS et exécuter le
-  smoke one-file Windows avec PyInstaller déjà disponible. C0b reste le verrou
+- **Prochaine action** : obtenir les preuves C0b sur Linux/macOS. Le smoke
+  one-file du worker Windows est réussi. C0b reste le verrou
   pour activer CSV/JSON et clore le multiformat POSIX; il ne bloque pas `.txt`/
   `.sql` après vérification propre (#139).
 - **Découpage C1–C4** (arbitrages consignés par #138; chaque lot requiert un

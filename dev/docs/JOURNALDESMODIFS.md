@@ -2,6 +2,20 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C3-SMOKE — dispatch one-file du worker
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `TODO.md`, `dev/docs/BACKLOG.md`,
+`dev/docs/ETAT-PROJET.md`, `dev/docs/PHASE16-RESTE.md`,
+`dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : vérifier le dispatch du worker dans l’EXE PyInstaller one-file
+avec le PyInstaller déjà présent dans `.venv` (6.22.3), sans installation.
+**Impact** : le build réussit dans un répertoire temporaire; l’EXE renvoie
+`ok=true`, protocole 1 et le JSON Pointer `/probe` sur une requête synthétique.
+`dist/release/LaCitadelle.exe` est préservé et le temporaire est nettoyé. Le
+démarrage complet et le modèle ne sont pas testés; CSV/JSON restent désactivés
+en attente de C0b.
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C4 — contrôles JSON décodés
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
@@ -16,7 +30,8 @@ persistance et le nettoyage temporaire sur rejet.
 **Impact** : 128 tests ciblés passent; le test de profil modèle déjà connu est
 exclu. Suite complète : 542 succès, 13 échecs préexistants (mêmes échecs
 observés avant C3/C4); 555 cas collectés. Capacités CSV/JSON restent
-désactivées en attendant C0b; smoke PyInstaller one-file non exécuté (outil absent).
+désactivées en attendant C0b; le smoke PyInstaller C3 n’est pas inclus dans
+ce GO.
 
 ## [2026-12-25] GO 16-MULTIFORMAT-C2-R2 — frontières JSON et locators
 
@@ -44,7 +59,7 @@ lignes dans FTS5 et utiliser le document complet ou des extraits localisés.
 deselected. Capacités CSV/JSON toujours désactivées par défaut. La suite compte
 538 cas collectés. Le plafond documentaire existant (1 500 tokens) est
 conservé; les budgets candidats #139 ne sont pas réévalués ici. Le smoke
-PyInstaller reste bloqué faute de PyInstaller.
+PyInstaller C3 sera consigné dans une vérification distincte.
 
 ## [2026-12-25] GO 16-MULTIFORMAT-C3b — dispatch gelé et API worker
 
@@ -60,7 +75,7 @@ succès, erreurs bornées et nettoyage du temporaire.
 **Impact** : capacités CSV/JSON désactivées par défaut tant que C0b n’est pas
 validé. Vérification ciblée : 55 tests passés; un échec préexistant dans
 `test_document_profile_without_thinking_toggle_omits_template_kwargs`.
-Smoke one-file non exécuté : PyInstaller absent; aucun paquet installé.
+Smoke one-file non exécuté dans ce sous-lot; aucun paquet n’a été installé.
 
 ## [2026-12-25] GO 16-MULTIFORMAT-C3A — protocole worker borné
 

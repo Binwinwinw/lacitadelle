@@ -156,9 +156,11 @@ audit de l’acteur authentifié. Voir
   par C0A-3; C0b Linux/macOS reporté, sans résultat présumé. C1, D, D2 et D3
   sont livrés sous Windows. C2/C3/C4 sont implémentés et testés sous Windows :
   parseurs CSV/JSON, fiche/segments, locators FTS5, worker borné, dispatch
-  gelé et rejet des contrôles JSON décodés. Smoke one-file C3 non exécuté car
-  PyInstaller n’est pas installé (aucune installation implicite). Les capacités
-  CSV/JSON restent désactivées; aucune interface ni README ne les annonce avant
+  gelé et rejet des contrôles JSON décodés. Build one-file C3 et smoke du mode
+  worker réussis avec PyInstaller 6.22.3 de `.venv`, dans un dossier temporaire;
+  aucun paquet n’a été installé et l’EXE release existant n’a pas été écrasé.
+  Les capacités CSV/JSON restent désactivées; aucune interface ni README ne les
+  annonce avant
   C0b et les preuves requises par plateforme. POSIX reste `.md` tant que le
   drapeau texte reste désactivé; `.txt`/`.sql` y attendent leur validation propre
   (#139). Le plafond documentaire existant (1 500 tokens) est conservé; les

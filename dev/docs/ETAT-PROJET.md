@@ -107,8 +107,10 @@ Références : [lancer.py](../tools/lancer.py#L42), [login_server.py](../tools/l
   présumé; CSV/JSON attendent C0b. #139 permet `.txt`/`.sql` POSIX après
   vérification propre. C2/C3/C4 sont implémentés et testés sous Windows :
   parseurs structurés, locators FTS5, worker borné, dispatch gelé et contrôles
-  JSON décodés. Les capacités CSV/JSON restent désactivées; C0b Linux/macOS et
-  le smoke one-file PyInstaller restent à vérifier. Le plafond documentaire
+  JSON décodés. Build one-file et smoke du mode worker réussis avec PyInstaller
+  6.22.3 de `.venv`, dans un dossier temporaire; l’EXE release n’a pas été écrasé.
+  Le démarrage complet de l’app n’a pas été vérifié. Les capacités CSV/JSON
+  restent désactivées; C0b Linux/macOS reste à vérifier. Le plafond documentaire
   courant reste 1 500 tokens; les budgets candidats #139 ne sont pas recalibrés.
   `.md`, `.txt`, `.csv`, `.json` et `.sql` sont approuvés comme périmètre futur;
   CSV/JSON seront lus structurellement et Markdown/TXT/SQL comme texte non
