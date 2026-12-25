@@ -21,6 +21,8 @@ analysis = Analysis(
         "dev.workflows.analyse_md",
         "login_server",
         "model_health",
+        "nodes.extract_structured",
+        "nodes.structured_worker",
         "paths",
         "security_files",
         "workflow_runner",

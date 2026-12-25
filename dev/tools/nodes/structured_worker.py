@@ -171,9 +171,13 @@ def _run_bounded_process(
             process.stdout.close()
 
     if writer_error:
-        raise StructuredWorkerProtocolError("Worker did not receive the full request.") from writer_error[0]
+        raise StructuredWorkerProtocolError(
+            "Worker did not receive the full request."
+        ) from writer_error[0]
     if reader_error:
-        raise StructuredWorkerProtocolError("Worker response could not be read.") from reader_error[0]
+        raise StructuredWorkerProtocolError(
+            "Worker response could not be read."
+        ) from reader_error[0]
     if len(output) > MAX_RESPONSE_BYTES:
         raise StructuredWorkerProtocolError("Worker response exceeds its limit.")
     if return_code != 0:
@@ -192,28 +196,45 @@ def _validate_document(document: Any) -> dict[str, Any]:
     }
     if not isinstance(document, dict) or set(document) != keys:
         raise StructuredWorkerProtocolError("Worker returned an invalid document.")
-    if not isinstance(document["format"], str) or document["format"] not in {"csv", "json"}:
+    if (
+        not isinstance(document["format"], str)
+        or document["format"] not in {"csv", "json"}
+    ):
         raise StructuredWorkerProtocolError("Worker returned an invalid format.")
     for key in ("size_bytes", "lines", "columns", "total_tokens", "total_segments"):
         if not _valid_int(document[key]):
-            raise StructuredWorkerProtocolError("Worker returned invalid document counts.")
+            raise StructuredWorkerProtocolError(
+                "Worker returned invalid document counts."
+            )
     if not isinstance(document["is_partial"], bool):
         raise StructuredWorkerProtocolError("Worker returned an invalid partial flag.")
-    if not isinstance(document["sheet"], dict) or not isinstance(document["segments"], list):
-        raise StructuredWorkerProtocolError("Worker returned invalid sheet or segments.")
+    if not isinstance(document["sheet"], dict) or not isinstance(
+        document["segments"], list
+    ):
+        raise StructuredWorkerProtocolError(
+            "Worker returned invalid sheet or segments."
+        )
     if document["total_segments"] != len(document["segments"]):
-        raise StructuredWorkerProtocolError("Worker returned an inconsistent segment count.")
+        raise StructuredWorkerProtocolError(
+            "Worker returned an inconsistent segment count."
+        )
     segment_keys = {"pointer", "content", "tokens", "line_start", "line_end"}
     for segment in document["segments"]:
         if not isinstance(segment, dict) or set(segment) != segment_keys:
             raise StructuredWorkerProtocolError("Worker returned an invalid segment.")
-        if not isinstance(segment["pointer"], str) or not isinstance(segment["content"], str):
+        if not isinstance(segment["pointer"], str) or not isinstance(
+            segment["content"], str
+        ):
             raise StructuredWorkerProtocolError("Worker returned an invalid locator.")
         if not _valid_int(segment["tokens"]):
-            raise StructuredWorkerProtocolError("Worker returned invalid segment tokens.")
+            raise StructuredWorkerProtocolError(
+                "Worker returned invalid segment tokens."
+            )
         for key in ("line_start", "line_end"):
             if segment[key] is not None and not _valid_int(segment[key]):
-                raise StructuredWorkerProtocolError("Worker returned an invalid line locator.")
+                raise StructuredWorkerProtocolError(
+                    "Worker returned an invalid line locator."
+                )
     return document
 
 
@@ -229,7 +250,9 @@ def run_structured_worker(
     if not isinstance(content, bytes):
         raise TypeError("content must be bytes")
     if len(content) > MAX_INPUT_BYTES:
-        raise StructuredWorkerRejected("File exceeds the 256 KiB upload limit.", "limit")
+        raise StructuredWorkerRejected(
+            "File exceeds the 256 KiB upload limit.", "limit"
+        )
     request = json.dumps(
         {
             "version": PROTOCOL_VERSION,
@@ -251,18 +274,24 @@ def run_structured_worker(
         raise StructuredWorkerProtocolError("Worker protocol version mismatch.")
     if response.get("ok") is False:
         if set(response) != {"version", "ok", "category", "error"}:
-            raise StructuredWorkerProtocolError("Worker returned an invalid error envelope.")
+            raise StructuredWorkerProtocolError(
+                "Worker returned an invalid error envelope."
+            )
         category = response.get("category")
         message = response.get("error")
         if category not in {"invalid_document", "limit", "worker_error"}:
             raise StructuredWorkerProtocolError("Worker returned an invalid error.")
         if not isinstance(message, str) or len(message) > 1024:
-            raise StructuredWorkerProtocolError("Worker returned an invalid error message.")
+            raise StructuredWorkerProtocolError(
+                "Worker returned an invalid error message."
+            )
         if category == "worker_error":
             raise StructuredWorkerError(message)
         raise StructuredWorkerRejected(message, category)
     if response.get("ok") is not True or set(response) != {"version", "ok", "document"}:
-        raise StructuredWorkerProtocolError("Worker returned an invalid response envelope.")
+        raise StructuredWorkerProtocolError(
+            "Worker returned an invalid response envelope."
+        )
     return _validate_document(response["document"])
 
 
@@ -316,7 +345,11 @@ def _handle_worker_request(request: bytes) -> dict[str, Any]:
                 extract_csv_structured,
                 extract_json_structured,
             )
-        parser = extract_csv_structured if payload["format"] == "csv" else extract_json_structured
+        parser = (
+            extract_csv_structured
+            if payload["format"] == "csv"
+            else extract_json_structured
+        )
         document = parser(content)
     except StructuredError as exc:
         return {

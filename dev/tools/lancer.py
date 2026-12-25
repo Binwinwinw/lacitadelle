@@ -19,6 +19,14 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from queue import Empty, Queue
 
+if getattr(sys, "frozen", False) and sys.argv[1:] == [
+    "--citadelle-structured-worker"
+]:
+    sys.path.insert(0, str(Path(sys._MEIPASS) / "dev" / "tools"))
+    from nodes.structured_worker import main as structured_worker_main
+
+    raise SystemExit(structured_worker_main())
+
 from paths import get_assets_dir, get_bundle_dir, get_data_dir, is_frozen
 
 IS_FROZEN = is_frozen()

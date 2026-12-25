@@ -96,3 +96,19 @@ def test_get_app_and_bundle_dirs_when_frozen(tmp_path):
     ):
         assert paths.get_app_dir() == executable_dir
         assert paths.get_bundle_dir() == bundle_dir
+
+
+def test_frozen_worker_dispatch_precedes_application_imports():
+    launcher = (TOOLS_DIR / "lancer.py").read_text(encoding="utf-8")
+    spec = (TOOLS_DIR / "packaging" / "build.spec").read_text(encoding="utf-8")
+
+    dispatch = launcher.index('--citadelle-structured-worker')
+    first_application_import = min(
+        launcher.index("import bootstrap"),
+        launcher.index("import model_health"),
+    )
+
+    assert dispatch < first_application_import
+    assert 'sys.path.insert(0, str(Path(sys._MEIPASS)' in launcher
+    assert '"nodes.structured_worker"' in spec
+    assert '"nodes.extract_structured"' in spec

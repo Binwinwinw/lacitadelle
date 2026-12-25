@@ -2,6 +2,22 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C3b — dispatch gelé et API worker
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`,
+`dev/tools/packaging/build.spec`, `dev/tools/chat.py`,
+`dev/tools/nodes/structured_worker.py`, `dev/tests/test_packaging.py`,
+`dev/tests/test_chat_documents.py`,
+`dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : dispatch PyInstaller du worker avant les imports applicatifs et
+traitement API CSV/JSON par subprocess, avec persistance seulement après
+succès, erreurs bornées et nettoyage du temporaire.
+**Impact** : capacités CSV/JSON désactivées par défaut tant que C0b n’est pas
+validé. Vérification ciblée : 55 tests passés; un échec préexistant dans
+`test_document_profile_without_thinking_toggle_omits_template_kwargs`.
+Smoke one-file non exécuté : PyInstaller absent; aucun paquet installé.
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C3A — protocole worker borné
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

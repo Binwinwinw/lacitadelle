@@ -588,6 +588,131 @@ def test_upload_refuses_extensions_disabled_for_simulated_platform(monkeypatch):
             assert response.code == 415
 
 
+def test_structured_uploads_are_not_advertised_without_platform_proof():
+    capabilities = login_server.get_chat_upload_capabilities("admin", "win32")
+
+    assert ".csv" not in capabilities
+    assert ".json" not in capabilities
+
+
+def test_enabled_json_upload_is_parsed_in_worker_before_persistence(monkeypatch):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            b'{"colour":"blue"}',
+        ) as response:
+            assert response.code == 201
+            upload_result = _json_response(response)
+
+        document = citadelle_memory.get_conversation_document_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        )
+
+    assert upload_result["metadata"]["format"] == "json"
+    assert document is not None
+    stored = json.loads(document["content"])
+    assert stored["format"] == "json"
+    assert stored["segments"][0]["pointer"] == "/colour"
+
+
+def test_structured_upload_timeout_returns_gateway_error_without_persisting(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+    real_temporary_directory = chat.TemporaryDirectory
+    created_directories = []
+
+    def temporary_directory(*args, **kwargs):
+        directory = real_temporary_directory(dir=tmp_path)
+        created_directories.append(Path(directory.name))
+        return directory
+
+    monkeypatch.setattr(chat, "TemporaryDirectory", temporary_directory)
+
+    def timeout_worker(*args, **kwargs):
+        raise chat.StructuredWorkerTimeout("timeout")
+
+    monkeypatch.setattr(chat, "run_structured_worker", timeout_worker)
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            b'{"colour":"blue"}',
+        ) as response:
+            assert response.code == 504
+
+        assert citadelle_memory.get_conversation_document_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        ) is None
+    assert created_directories
+    assert all(not directory.exists() for directory in created_directories)
+
+
+def test_malformed_json_upload_returns_bad_request_without_persistence(monkeypatch):
+    monkeypatch.setattr(chat, "CHAT_UPLOAD_PLATFORM", "win32")
+    monkeypatch.setattr(
+        chat,
+        "STRUCTURED_CHAT_UPLOAD_PLATFORMS",
+        frozenset({"win32"}),
+    )
+
+    with api_test_context() as (base_url, opener, db_path):
+        citadelle_memory.migrate_to_v11(db_path)
+        user_id = create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = _new_session(user_id, db_path)
+
+        with _upload(
+            opener,
+            base_url,
+            token,
+            session_id,
+            "facts.json",
+            b'{"colour":}',
+        ) as response:
+            assert response.code == 400
+
+        assert citadelle_memory.get_conversation_document_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        ) is None
+
+
 @pytest.mark.parametrize(
     ("filename", "username", "role"),
     (

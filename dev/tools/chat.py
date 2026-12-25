@@ -48,6 +48,13 @@ from nodes.extract_text import (
     extract_markdown_document,
 )
 from nodes.index_fts5 import index_fts5, search_fts5
+from nodes.structured_worker import (
+    StructuredWorkerError,
+    StructuredWorkerRejected,
+    StructuredWorkerTimeout,
+    run_structured_worker,
+)
+from security_files import can_read, classify_file
 from security import _read_post_body, rate_limit_remaining, rate_limit_response
 from settings import (
     ChatModelProfile,
@@ -60,6 +67,8 @@ from tokenizer import count_tokens
 
 CHAT_UPLOAD_PLATFORM = sys.platform
 POSIX_CHAT_TEXT_UPLOADS_ENABLED = False
+STRUCTURED_CHAT_UPLOAD_EXTENSIONS = (".csv", ".json")
+STRUCTURED_CHAT_UPLOAD_PLATFORMS: frozenset[str] = frozenset()
 MAX_CHAT_CHARS = 4000
 # Up to two JSON \uXXXX escapes per character, plus the JSON envelope.
 MAX_CHAT_BODY_BYTES = MAX_CHAT_CHARS * 12 + 512
@@ -94,8 +103,12 @@ def _chat_upload_extensions_for_platform(platform: str) -> list[str]:
         POSIX_CHAT_TEXT_UPLOADS_ENABLED
         and platform in {"linux", "darwin"}
     ):
-        return list(CHAT_DOCUMENT_EXTENSIONS)
-    return [".md"]
+        extensions = list(CHAT_DOCUMENT_EXTENSIONS)
+    else:
+        extensions = [".md"]
+    if platform in STRUCTURED_CHAT_UPLOAD_PLATFORMS:
+        extensions.extend(STRUCTURED_CHAT_UPLOAD_EXTENSIONS)
+    return extensions
 
 
 def get_chat_upload_capabilities(
@@ -170,13 +183,36 @@ def _extract_chat_upload(
 ) -> tuple[str, dict[str, str | int]]:
     """Extrait un upload en temporaire et le supprime sur tous les chemins."""
     temporary_directory = TemporaryDirectory(prefix="citadelle-chat-upload-")
-    primary_error: OSError | ExtractTextError | None = None
+    primary_error: Exception | None = None
     result: tuple[str, dict[str, str | int]] | None = None
     try:
         temporary_path = Path(temporary_directory.name) / filename
         temporary_path.write_bytes(file_content)
-        result = extract_markdown_document(temporary_path, user_role)
-    except (OSError, ExtractTextError) as exc:
+        suffix = temporary_path.suffix.lower()
+        if suffix in STRUCTURED_CHAT_UPLOAD_EXTENSIONS:
+            allowed, reason = can_read(temporary_path, user_role)
+            if not allowed:
+                raise PermissionError(reason)
+            structured_document = run_structured_worker(
+                suffix[1:],
+                file_content,
+            )
+            result = (
+                json.dumps(
+                    structured_document,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+                {
+                    "file_name": temporary_path.name,
+                    "classification": classify_file(temporary_path),
+                    "size_bytes": len(file_content),
+                    "format": suffix[1:],
+                },
+            )
+        else:
+            result = extract_markdown_document(temporary_path, user_role)
+    except Exception as exc:
         primary_error = exc
 
     try:
@@ -335,6 +371,29 @@ def handle_post_chat_upload(handler: Any) -> None:
         )
     except PermissionError as exc:
         error_response(handler, str(exc), HTTPStatus.FORBIDDEN)
+        return
+    except StructuredWorkerRejected as exc:
+        status = (
+            HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+            if exc.category == "limit"
+            else HTTPStatus.BAD_REQUEST
+        )
+        error_response(handler, str(exc), status)
+        return
+    except StructuredWorkerTimeout as exc:
+        sys.stderr.write("[chat-document] structured worker timed out\n")
+        error_response(handler, str(exc), HTTPStatus.GATEWAY_TIMEOUT)
+        return
+    except StructuredWorkerError as exc:
+        sys.stderr.write(
+            "[chat-document] structured worker failed "
+            f"({type(exc).__name__})\n"
+        )
+        error_response(
+            handler,
+            "Impossible de traiter le document structuré.",
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+        )
         return
     except ExtractTextError as exc:
         status = (
