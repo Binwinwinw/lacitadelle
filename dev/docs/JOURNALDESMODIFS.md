@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] Vérification SQLite en lecture seule — whitelist déjà propre
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md`, ce journal.
+
+**Raison** : consigner la vérification en lecture seule de `citadelle_data/memory.db` : `allowed_models` contient 6 modèles et aucun des trois cibles de nettoyage v10 (qwen2.5-3b, Mistral-Nemo-12B, Gemma-2-9B). La migration v10 de nettoyage de whitelist n'est donc pas nécessaire. `current_model_path` = Qwen4-35B-Fable, `previous_model_path` = Ministral-3-8B.
+
+**Impact** : documentation et traçabilité uniquement; aucun changement de code, de test, ni d'écriture en base de données.
+
 ## [2026-12-24] Écarts documentaires #1 et #2 — compteurs de tests et MODELES-TESTES
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
