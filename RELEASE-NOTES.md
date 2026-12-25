@@ -1,5 +1,44 @@
 # La Citadelle — Release v3
 
+## La Citadelle — Release v3.1.0
+
+Date : 2026-12-25
+
+### Nouveautés
+
+- **Modèle par défaut Qwen3-4B Q4_K_M** : runtime llamafile-thin 0.10.6 universel
+  (Windows/Linux/macOS), modèle GGUF externe Qwen3-4B Q4_K_M (~2,5 Go) téléchargé
+  séparément dans `dev/tools/vendor/llamafile/`. Le modèle n'est pas embarqué dans
+  le binaire runtime.
+- **Ornith-1.5-9B (champion 5/5)** : meilleur modèle testé sur les 5 critères
+  (persona, XSS, juridique, factuel, Markdown/Code). Choisi par le lanceur seulement
+  s'il existe localement et figure dans `allowed_models` ; sinon le lanceur revient
+  au Qwen3-4B intégré. Profil de génération : 16 000 tokens de contexte,
+  4 096 tokens de réponse, `thinking_toggle=true`.
+- **Refactor login_server.py en 6 modules** : `auth`, `settings`, `chat`,
+  `admin`, `static` et `security` pour une meilleure séparation des préoccupations.
+- **16-FIX-WHITELIST-UX** : le message d'erreur HTTP 400 de
+  `POST /api/settings/allowed_models` précise désormais le chemin du modèle
+  incriminé et la raison du rejet (introuvable, extension non `.gguf`, ce n'est pas
+  un fichier, fichier vide) au lieu du message générique.
+- **UX-Whitelist-Date** : affichage de la « Date d'ajout » à côté de chaque modèle
+  autorisé dans la page Réglages (mémorisation via `localStorage`, contrat API
+  inchangé).
+- **Aucune migration de whitelist nécessaire** : vérification en lecture seule de la
+  base SQLite (`citadelle_data/memory.db`) confirme qu'aucune des cibles de nettoyage
+  v10 (qwen2.5-3b, Mistral-Nemo-12B, Gemma-2-9B) n'est présente dans
+  `allowed_models`.
+- **460 tests** : dernière suite complète enregistrée (GO DEV-CONFIG-LOCAL-2,
+  2026-12-01).
+
+### Limites connues
+
+- La validation manuelle sur Windows/Linux/macOS reste à effectuer avant diffusion de l'archive multi-OS.
+- L'upload GGUF n'est pas implémenté.
+- Playwright E2E est reporté.
+- `current_model_path` pointe vers Qwen4-35B-Fable dans la base de test ; le défaut documenté reste Qwen3-4B.
+
+---
 Date : 2026-10-31
 Commit source : Phase 13-CROSS-PLATFORM (voir l'historique Git)
 Archive : `lacitadelle-distribution.zip` (source-only)

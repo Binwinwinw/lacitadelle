@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] 16-DOC-RELEASE-NOTES — section v3.1.0 dans RELEASE-NOTES.md
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `RELEASE-NOTES.md`, `dev/docs/JOURNALDEBORD.md`, ce journal.
+
+**Raison** : ajouter une section « La Citadelle — Release v3.1.0 » documentant les changements majeurs : modèle par défaut Qwen3-4B Q4_K_M, Ornith-1.5-9B champion 5/5 avec profil de génération (16 000/4 096), refactor login_server.py en 6 modules, 16-FIX-WHITELIST-UX, UX-Whitelist-Date, absence de migration de whitelist nécessaire, 460 tests. Une section « Limites connues » rappelle les validations restantes.
+
+**Impact** : documentation uniquement; aucun changement de code, de test, ni de base de données.
+
 ## [2026-12-25] UX-Whitelist-Date — colonne « Date d'ajout » sur la whitelist
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
