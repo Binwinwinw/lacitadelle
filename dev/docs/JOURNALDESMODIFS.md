@@ -2,6 +2,17 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-25] GO 16-MULTIFORMAT-C2-R2 — frontières JSON et locators
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `AGENTS.md`,
+`dev/tests/test_chat_structured_documents.py`, `dev/docs/JOURNALDEBORD.md` et
+ce journal.
+**Raison** : compléter la preuve sur la taille JSON exacte/+1 octet, la limite
+de caractères exacte et l’échappement `/`/`~` des JSON Pointers.
+**Impact** : tests ciblés totaux à 111 succès (un test connu de profil modèle
+deselected); aucun changement de comportement.
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C2-R — locators FTS5 et contexte structuré
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
@@ -13,9 +24,9 @@ Ce document résume les évolutions du produit et de sa distribution.
 **Raison** : préserver les champs CSV quotés et les limites en octets, borner
 l’expansion de segments, enrichir la fiche, préserver JSON Pointer/plages de
 lignes dans FTS5 et utiliser le document complet ou des extraits localisés.
-**Impact** : 107 tests ciblés passent; le test de profil modèle déjà connu est
+**Impact** : 111 tests ciblés passent; le test de profil modèle déjà connu est
 deselected. Capacités CSV/JSON toujours désactivées par défaut. La suite compte
-534 cas collectés. Le plafond documentaire existant (1 500 tokens) est
+538 cas collectés. Le plafond documentaire existant (1 500 tokens) est
 conservé; les budgets candidats #139 ne sont pas réévalués ici. Le smoke
 PyInstaller reste bloqué faute de PyInstaller.
 

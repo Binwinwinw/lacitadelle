@@ -241,6 +241,12 @@ def test_json_segments_have_pointers() -> None:
     assert _json_pointer("d") in pointers
 
 
+def test_json_pointer_escapes_slash_and_tilde_in_keys() -> None:
+    doc = structured.extract_json_structured(json.dumps({"a/b~c": 1}))
+
+    assert doc.segments[0].pointer == _json_pointer("a/b~c")
+
+
 def test_json_large_element_split_by_children_keeps_pointer() -> None:
     # Un enfant trop gros (dict avec beaucoup d'entrees) declenche le decoupage
     # par enfants en conservant le chemin du parent.
@@ -346,6 +352,27 @@ def test_file_size_limit_rejected() -> None:
     content = "x" * (FILE_SIZE_LIMIT + 1)
     with pytest.raises(structured.StructuredError, match="taille|octets"):
         structured.extract_csv_structured(content)
+
+
+def test_json_exact_file_size_limit_is_accepted() -> None:
+    content = '"' + "é" * ((FILE_SIZE_LIMIT - 2) // 2) + '"'
+
+    assert len(content.encode("utf-8")) == FILE_SIZE_LIMIT
+    assert structured.extract_json_structured(content).size_bytes == FILE_SIZE_LIMIT
+
+
+def test_json_file_size_limit_plus_one_is_rejected() -> None:
+    content = '"' + "é" * ((FILE_SIZE_LIMIT - 2) // 2) + "x" + '"'
+
+    with pytest.raises(structured.StructuredLimitError, match="octets"):
+        structured.extract_json_structured(content)
+
+
+def test_json_exact_character_limit_is_accepted() -> None:
+    content = '"' + "x" * (CHAR_LIMIT - 2) + '"'
+
+    assert len(content) == CHAR_LIMIT
+    assert structured.extract_json_structured(content).size_bytes == CHAR_LIMIT
 
 
 def test_char_limit_rejected() -> None:
