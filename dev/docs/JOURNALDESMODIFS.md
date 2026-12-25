@@ -2,6 +2,16 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-24] Clôture de session — alignement dépôt distant
+
+**Commit** : ce commit; hash vérifiable dans l'historique Git.
+
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md`, ce journal.
+
+**Raison** : consigner le push des 12 commits d'avance (`4af19f6..642252b`) vers `origin/main` effectué le 2026-12-24, et l'alignement vérifié `HEAD = origin/main = 642252b`. Working tree propre après le push.
+
+**Impact** : documentation et traçabilité uniquement; aucun changement de code ni de test.
+
 ## [2026-12-20] Fallback : documentation et décision
 
 **Commit** : ce commit; hash vérifiable dans l'historique Git.
