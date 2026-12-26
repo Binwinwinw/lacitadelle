@@ -62,8 +62,6 @@ tâche terminée est supprimée ici; sa trace reste dans
   choisir une stratégie serveur. — Propriétaire : à planifier.
 - [ ] **14-PLAYWRIGHT-E2E** : implémenter et certifier les scénarios E2E
   documentés après publication de v3.0.0. — Propriétaire : à planifier.
-- [ ] **14-SECURITY-LOG** : cadrer et ajouter un journal de sécurité dédié
-  après publication de v3.0.0. — Propriétaire : IDE.
 - [ ] **14-INSTALL-DOC-BIS** : documenter les notes macOS après validation
   manuelle par le Décideur. — Propriétaire : Décideur.
 - [ ] **14-PERSONA-NEXXUS-V2** : implémenter les outils de lecture de fichiers
@@ -120,14 +118,6 @@ tâche terminée est supprimée ici; sa trace reste dans
 
 ### Qualité et dette
 
-- [ ] **16-FIX-WHITELIST-UX** : message précis pour les entrées
-  invalides de la whitelist, au lieu de "Chaque modèle doit être un
-  fichier GGUF existant". — Propriétaire : à planifier.
-- [ ] **UX-Whitelist-Date** — Ajouter colonne « Date d'ajout »
-  (informative) au tableau whitelist de l'application. Implémentation
-  dans un GO séparé. Priorité : basse. Fichier cible probable :
-  `dev/tools/web/admin.html` (tableau whitelist) + CSS. Pas de logique
-  métier associée. — Propriétaire : à planifier.
 - [x] **16-AGENTS-RULES-18** : formaliser dans AGENTS.md la règle
   selon laquelle tout GO qui modifie un fichier testé met à jour son
   test associé. **Effort** : 30 min. **Priorité** : moyenne.

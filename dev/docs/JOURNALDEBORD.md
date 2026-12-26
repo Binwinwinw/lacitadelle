@@ -136,6 +136,14 @@
 [2026-11-05] Phase 15-PACKAGING-PYINSTALLER-BIS : llamafile garde sa console Windows, écrit dans `llamafile.log` et reste actif à l'arrêt du proxy. Deux tests ajoutés (228 verts), décision #75, documentation et checklist d'arrêt manuel mises à jour; EXE régénéré mais non publié. Prochaine étape : validation sur Windows sans Python par le Décideur.
 [2026-11-05] Phase 15-PACKAGING-TER : suppression de la redirection stdout/stderr pour llamafile sous Windows PyInstaller; `CREATE_NEW_CONSOLE` conservé, runtime toujours indépendant du proxy. Trois tests adaptés, T16 ajouté (229 verts), décision #76 et documentation mises à jour; EXE régénéré, non publié. Prochaine étape : vérifier la console et trois échanges sur Windows.
 [2026-11-06] Phase 15-PACKAGING-TER-V3 : stdout du proxy hérite de la console en mode PyInstaller pour afficher le mot de passe admin; mode développement conserve PIPE et forwarding. T17 ajouté sans modifier les 229 tests existants (230 verts), décision #77, documentation et EXE mis à jour. Prochaine étape : valider le mot de passe visible et le chat sur Windows.
+2026-12-26 — 14-SECURITY-LOG : journal de sécurité dédié security.log créé
+(dev/tools/security_log.py) et les événements [security] de admin.py et
+model_health.py (8 occurrences) y sont désormais écrits en plus de stderr,
+sans perturber l'appelant en cas d'erreur d'E/S. 4 tests ajoutés dans
+dev/tests/test_security_log.py ; test_security_log.py + test_model_health.py
+passent (12/12), suite complète : 547 passés, 14 échecs préexistants sans
+lien avec le changement. Entrée 14-SECURITY-LOG retirée de TODO.md.
+Prochaine étape : commit et push du GO 14-SECURITY-LOG.
 [2026-11-06] Phase 15-RELEASE-WINDOWS-V1 : archive source-only régénérée après mise à jour des notes v3.1.0; EXE Windows et son SHA-256 documentés, aucun binaire inclus dans le ZIP. Prochaine étape : validation puis publication manuelle de `v3.1.0` par le Décideur.
 [2026-11-06] Phase 16-CHAT-MARKDOWN-V1 : réponses de l'assistant rendues avec Marked et assainies avec DOMPurify, styles Markdown ajoutés et deux tests statiques créés. Prochaine étape : validation visuelle et vérification XSS par le Décideur.
 [2026-11-06] Phase 16-CHAT-MARKDOWN-V1-FIX : SRI vérifiés conformes (Marked 49 207 octets, DOMPurify 29 828 octets); option V2 de vendorisation offline ajoutée au BACKLOG, sans modifier le code. Prochaine étape : traiter la V2 si la dépendance CDN devient un problème.
@@ -263,3 +271,4 @@
 [2026-12-13] GO DEV-AGENTS-RULES-18 — règle 18 sur les tests associés ajoutée à AGENTS.md, synchronisée dans la règle de personnalisation; décision #146 consignée. Push `10825d8..2cfbe23` consigné; 2 fichiers touchés dans le commit, 18 insertions, 0 suppression. Prochaine étape : appliquer la règle aux GO concernés et consigner le prochain push au GO de session suivant.
 [2026-12-13] GO DEV-TODO-COCHER-18 — push `2cfbe23..fbe35ac` : règle 18 formalisée dans AGENTS.md, synchronisée dans la règle de personnalisation et décision #146 consignée; TODO item 16-AGENTS-RULES-18 coché. Le commit consigné touche 5 fichiers, 65 insertions et 3 suppressions. Prochaine étape : consigner le push suivant au prochain GO de session.
 [2026-12-13] GO DEV-JOURNALDEBORD-V3 — push `fbe35ac..b8d38e8` : item `16-AGENTS-RULES-18` de TODO.md coché et push consigné; 3 fichiers, 16 insertions et 1 suppression dans le commit. Prochaine étape : consigner le prochain push au GO de session suivant.
+2026-12-25 — GO ZIP source : `structured_worker.py` et `extract_structured.py` ajoutés à l’allowlist; test d’archive vérifiant leur présence ajouté (échec avant le correctif, succès après). 36 tests packaging/cross-platform passent. Suite complète : 542 passés, 13 échecs préexistants connus. Aucun commit ni push. Prochaine étape : attendre le GO distinct pour l’index SQLite des historiques longs.

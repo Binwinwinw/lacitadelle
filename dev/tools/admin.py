@@ -48,6 +48,7 @@ from diagnostic import (
 )
 import model_health
 from security import _read_post_body
+from security_log import log_security
 from settings import (
     _get_allowed_models,
     _normalized_model_path,
@@ -715,6 +716,10 @@ def _handle_admin_model_generic(
 
     sys.stderr.write(
         f"[security] Changement modele: {admin_username} -> {path}\n"
+    )
+    log_security(
+        "Changement modele",
+        f"{admin_username} -> {path}",
     )
     json_response(
         handler,

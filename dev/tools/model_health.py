@@ -14,6 +14,7 @@ from pathlib import Path
 
 from citadelle_memory import get_setting, migrate_to_v7, set_setting
 from paths import get_assets_dir, get_bundle_dir, is_frozen
+from security_log import log_security
 
 PROJECT_ROOT = get_bundle_dir()
 DEFAULT_MODEL_FILENAME = "Qwen3-4B-Q4_K_M.gguf"
@@ -64,6 +65,10 @@ def check_whitelist(model_path: str, db_path: Path | None = None) -> bool:
             "[security] Allowed model list could not be read "
             f"({type(exc).__name__})\n"
         )
+        log_security(
+            "Allowed model list could not be read",
+            f"({type(exc).__name__})",
+        )
         return False
     if raw_models is None:
         return False
@@ -74,11 +79,16 @@ def check_whitelist(model_path: str, db_path: Path | None = None) -> bool:
             "[security] Allowed model list is invalid "
             f"({type(exc).__name__})\n"
         )
+        log_security(
+            "Allowed model list is invalid",
+            f"({type(exc).__name__})",
+        )
         return False
     if not isinstance(models, list) or any(
         not isinstance(path, str) or not path.strip() for path in models
     ):
         sys.stderr.write("[security] Allowed model list is invalid\n")
+        log_security("Allowed model list is invalid")
         return False
 
     try:
@@ -223,6 +233,7 @@ def restore_previous_model(
     sys.stderr.write(
         f"[security] Rollback modele: {reason} -> {model_path}\n"
     )
+    log_security("Rollback modele", f"{reason} -> {model_path}")
     return model_path
 
 
@@ -243,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"[security] Initialisation whitelist refusée ({type(exc).__name__}): {exc}",
                 file=sys.stderr,
+            )
+            log_security(
+                "Initialisation whitelist refusée",
+                f"({type(exc).__name__}): {exc}",
             )
             return 3
         return 0
@@ -266,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{args.check_whitelist}",
             file=sys.stderr,
         )
+        log_security("Modèle absent de la whitelist", args.check_whitelist)
         return 1
 
     if args.rollback:
@@ -275,6 +291,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     "[security] rollback refusé : aucun modèle antérieur valide",
                     file=sys.stderr,
+                )
+                log_security(
+                    "rollback refusé : aucun modèle antérieur valide"
                 )
                 return 3
         except (OSError, sqlite3.Error) as exc:
