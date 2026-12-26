@@ -58,8 +58,7 @@ tâche terminée est supprimée ici; sa trace reste dans
   Décideur.
 ## Prochains GO planifiés (post-v3.0.0)
 
-- [ ] **14-CONCURRENCE** : définir la charge cible, mesurer la capacité et
-  choisir une stratégie serveur. — Propriétaire : à planifier.
+- [ ] **14-CONCURRENCE** : capacité mesurée sur /login (concurrence 10, 100 requêtes) — 100/100 OK, 0 échec, p95=16 ms, ≈ 553 req/s (proxy mono-thread HTTPServer). Outil `dev/tools/bench_concurrency.py` + tests `dev/tests/test_bench_concurrency.py` (7/7). Prochaine étape : choisir une stratégie serveur (éventuellement ThreadingHTTPServer) si la cible n'est pas atteinte. — Propriétaire : à planifier.
 - [ ] **14-PLAYWRIGHT-E2E** : implémenter et certifier les scénarios E2E
   documentés après publication de v3.0.0. — Propriétaire : à planifier.
 - [ ] **14-INSTALL-DOC-BIS** : documenter les notes macOS après validation

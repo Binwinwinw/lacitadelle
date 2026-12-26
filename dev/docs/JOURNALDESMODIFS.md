@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-26] GO 14-CONCURRENCE — outil de mesure de capacité concurrente
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/bench_concurrency.py`, `dev/tests/test_bench_concurrency.py`, `TODO.md`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : mesurer la capacité du proxy mono-thread sous charge simulée avant de choisir une stratégie serveur (GO 14-CONCURRENCE, étape 1).
+**Impact** : `bench_concurrency.py` lance N requêtes HTTP concurrentes avec un Semaphore et calcule min/max/moyenne/médiane/p95 + req/s; 7 tests unitaires passent sans serveur. Mesure sur /login : 100/100 OK, 0 échec, p95=16 ms, ≈ 553 req/s. `TODO.md` et `JOURNALDEBORD.md` mis à jour.
+
 ## [2026-12-25] GO 16-MULTIFORMAT-C3-SMOKE — dispatch one-file du worker
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
