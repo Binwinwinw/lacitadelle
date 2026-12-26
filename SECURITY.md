@@ -34,6 +34,19 @@
 - Stocker les sauvegardes chiffrées hors de la machine et vérifier
   périodiquement qu'une restauration est possible.
 
+### Journal de sécurité (`security.log`)
+
+Les événements de sécurité `[security]` (changement de modèle, refus de
+whitelist, rollback, initialisation refusée) sont écrits dans un fichier dédié,
+`security.log`, situé dans le dossier de données utilisateur :
+
+- Windows : `%APPDATA%\LaCitadelle\security.log`
+- macOS : `~/Library/Application Support/LaCitadelle/security.log`
+- Linux : `~/.local/share/LaCitadelle/security.log`
+
+Inclure ce fichier dans la rétention des logs de l'hôte. Aucun mot de passe,
+cookie, jeton de session ou contenu de conversation n'y est journalisé.
+
 ### Exposition réseau
 
 - Ne pas exposer directement les ports 8080 (llamafile) ou 8081 (proxy) à

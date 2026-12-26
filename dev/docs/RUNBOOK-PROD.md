@@ -689,37 +689,57 @@ sur 127.0.0.1 (loopback), jamais sur 0.0.0.0.
 
 ## Logs de sécurité
 
-### État actuel
+### Journal dédié : `security.log`
 
-Il n'existe pas de fichier dédié `dist/security.log`.
+Les événements `[security]` sont écrits dans un fichier dédié,
+`security.log`, situé dans le dossier de données utilisateur de l'OS :
 
-- Les réponses de refus CSRF (403) et rate limiting (429) apparaissent dans le
-  journal d'accès du proxy, préfixé `[proxy]`.
-- Le refus de rollback sans modèle antérieur émet un message `[security]` sur
-  stderr; le lanceur redirige stderr du proxy vers `dist/proxy.log`.
+- Windows : `%APPDATA%\LaCitadelle\security.log`
+- macOS : `~/Library/Application Support/LaCitadelle/security.log`
+- Linux : `~/.local/share/LaCitadelle/security.log` (ou `$XDG_DATA_HOME/LaCitadelle/security.log`)
+
+Le fichier est créé automatiquement à la première écriture et ouvert en
+ajout (append) ; il n'est jamais écrasé. Chaque ligne a le format :
+
+```
+[AAAA-MM-JJTHH:MM:SS.ffffffZ] [security] <événement>: <détail>
+```
+
+### Événements journalisés
+
+Les 8 événements `[security]` existants sont maintenant écrits à la fois sur
+`stderr` (relayé dans `dist/proxy.log`) et dans `security.log` :
+
+- `Changement modele` (`admin.py`) : changement de modèle sélectionné par un administrateur.
+- `Allowed model list could not be read` / `Allowed model list is invalid` (`model_health.py`) : erreur de lecture ou de parse de la whitelist.
+- `Rollback modele` (`model_health.py`) : restauration du modèle précédent.
+- `Initialisation whitelist refusée` (`model_health.py`) : échec de l'initialisation de la whitelist au démarrage.
+- `Modèle absent de la whitelist` (`model_health.py`) : tentative de chargement d'un modèle non autorisé.
+- `rollback refusé : aucun modèle antérieur valide` (`model_health.py`) : rollback demandé sans précédent valide.
+
+Aucun mot de passe, cookie, jeton de session ou contenu de conversation n'est
+jamais journalisé.
 
 ### Recherche des événements
 
 Sous Linux/macOS :
 
 ```bash
-grep -E '429|CSRF|rollback|\[security\]' dist/proxy.log
+grep '\[security\]' ~/.local/share/LaCitadelle/security.log
 ```
 
 Sous Windows PowerShell :
 
 ```powershell
-Select-String -Path .\dist\proxy.log -Pattern '429|CSRF|rollback|\[security\]'
+Select-String -Path "$env:APPDATA\LaCitadelle\security.log" -Pattern '\[security\]'
 ```
 
-### Amélioration future — GO 14-SECURITY-LOG
+### Comportement en cas d'erreur d'écriture
 
-Un GO P3 séparé pourrait ajouter un logger dédié qui écrit dans
-`dist/security.log`, avec horodatage ISO 8601, IP source, catégorie
-d'événement et route concernée. Limiter les détails au besoin opérationnel :
-ne jamais journaliser mots de passe, cookies, jetons de session ou corps de
-requête. La portée et la rétention des IP et identifiants éventuels restent à
-cadrer. À planifier après la publication de v3.0.0.
+Si le dossier de données est inaccessible (droits, disque plein), l'écriture
+dans `security.log` est absorbée silencieusement ; l'événement reste néanmoins
+sur `stderr` et donc dans `dist/proxy.log`. Le journal de sécurité est un bonus
+d'audit, jamais une cause de panne fonctionnelle.
 
 ## Persona Nexxus
 
