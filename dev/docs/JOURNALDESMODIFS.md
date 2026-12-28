@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-5 — arrêt complet du runtime Unix
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`, `dev/tests/test_lancer_process_group.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher qu’un enfant du runtime llamafile survive à l’arrêt ou au basculement du moteur Linux/macOS, notamment lorsque le processus parent est déjà sorti.
+**Impact** : le groupe de processus créé pour le runtime Unix est mémorisé et arrêté avec `SIGTERM` puis `SIGKILL` si nécessaire; le proxy et le lancement Windows conservent leur arrêt individuel. Une régression Linux couvre le cas où le parent est déjà récolté et où l’enfant reste actif.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-4 — chemin XDG Linux absolu
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

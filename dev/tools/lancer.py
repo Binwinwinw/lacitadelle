@@ -7,6 +7,7 @@ import json
 import os
 import platform
 import shlex
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, suppress
 from pathlib import Path
 from queue import Empty, Queue
 
@@ -64,6 +65,7 @@ from citadelle_memory import get_setting
 import model_health
 from model_health import DEFAULT_MODEL, DEFAULT_MODEL_FILENAME
 ENGINE_LOG = ASSETS_DIR / "engine.log"
+_RUNTIME_PROCESS_GROUPS: dict[int, int] = {}
 
 
 class LauncherError(Exception):
@@ -143,11 +145,14 @@ def start_llamafile(
             cwd=PROJECT_ROOT,
             creationflags=subprocess.CREATE_NEW_CONSOLE,
         )
-    return subprocess.Popen(
+    process = subprocess.Popen(
         ["sh", "-c", "exec " + shlex.join(args)],
         cwd=PROJECT_ROOT,
         start_new_session=True,
     )
+    with suppress(OSError, TypeError):
+        _RUNTIME_PROCESS_GROUPS[process.pid] = os.getpgid(process.pid)
+    return process
 
 
 def _run_model_health(args: list[str], proxy_log: Path | None = None) -> int:
@@ -398,17 +403,37 @@ def _start_proxy_process(
 
 
 def _stop_process(process: subprocess.Popen | None) -> None:
-    if process is None or process.poll() is not None:
+    if process is None:
+        return
+    process_group_id = _RUNTIME_PROCESS_GROUPS.get(process.pid)
+    process_group = process_group_id is not None
+    running = process.poll() is None
+    if not running and not process_group:
         return
     try:
-        process.terminate()
+        if process_group and os.name != "nt":
+            os.killpg(process_group_id, signal.SIGTERM)
+        elif running:
+            process.terminate()
     except OSError:
+        _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
+        return
+    if not running:
+        _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
         return
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
-        process.kill()
+        try:
+            if process_group and os.name != "nt":
+                os.killpg(process_group_id, signal.SIGKILL)
+            else:
+                process.kill()
+        except OSError:
+            _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
+            return
         process.wait()
+    _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
 
 
 def main() -> int:
@@ -502,6 +527,7 @@ def main() -> int:
                     "bascule automatique vers un autre modèle."
                 )
                 app_ready = False
+                _stop_process(runtime_process)
                 _stop_process(proxy_process)
                 if proxy_thread is not None:
                     proxy_thread.join(timeout=1)
