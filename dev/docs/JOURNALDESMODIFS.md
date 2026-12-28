@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO AUDIT-LINUX-LOT-11 — arrêt complet du groupe runtime Unix
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`, `dev/tests/test_lancer_process_group.py` et ce journal.
+**Raison** : empêcher qu’un descendant survive si le processus principal du runtime quitte avant lui ou si l’enfant ignore `SIGTERM`.
+**Impact** : le lanceur attend l’arrêt du groupe Unix pendant le délai prévu, puis envoie `SIGKILL` si nécessaire; le PGID vient du PID créé par `start_new_session`. Régression et reproduction directe réussies; `pytest` indisponible.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-10 — refus d’un port runtime HTTP occupé
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

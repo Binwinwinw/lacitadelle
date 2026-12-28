@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from contextlib import redirect_stderr, suppress
+from contextlib import redirect_stderr
 from pathlib import Path, PureWindowsPath
 from queue import Empty, Queue
 
@@ -67,6 +67,7 @@ import model_health
 from model_health import DEFAULT_MODEL, DEFAULT_MODEL_FILENAME
 ENGINE_LOG = ASSETS_DIR / "engine.log"
 _RUNTIME_PROCESS_GROUPS: dict[int, int] = {}
+_PROCESS_STOP_TIMEOUT = 5.0
 
 
 class LauncherError(Exception):
@@ -151,8 +152,7 @@ def start_llamafile(
         cwd=PROJECT_ROOT,
         start_new_session=True,
     )
-    with suppress(OSError, TypeError):
-        _RUNTIME_PROCESS_GROUPS[process.pid] = os.getpgid(process.pid)
+    _RUNTIME_PROCESS_GROUPS[process.pid] = process.pid
     return process
 
 
@@ -422,34 +422,57 @@ def _stop_process(process: subprocess.Popen | None) -> None:
     if process is None:
         return
     process_group_id = _RUNTIME_PROCESS_GROUPS.get(process.pid)
-    process_group = process_group_id is not None
-    running = process.poll() is None
-    if not running and not process_group:
-        return
-    try:
-        if process_group and os.name != "nt":
-            os.killpg(process_group_id, signal.SIGTERM)
-        elif running:
-            process.terminate()
-    except OSError:
-        _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
-        return
-    if not running:
-        _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
-        return
-    try:
-        process.wait(timeout=5)
-    except subprocess.TimeoutExpired:
+    if process_group_id is not None and os.name != "nt":
         try:
-            if process_group and os.name != "nt":
-                os.killpg(process_group_id, signal.SIGKILL)
-            else:
-                process.kill()
+            os.killpg(process_group_id, signal.SIGTERM)
         except OSError:
             _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
             return
+
+        deadline = time.monotonic() + _PROCESS_STOP_TIMEOUT
+        while True:
+            try:
+                os.killpg(process_group_id, 0)
+            except ProcessLookupError:
+                break
+            except OSError:
+                break
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                try:
+                    os.killpg(process_group_id, signal.SIGKILL)
+                except OSError:
+                    pass
+                break
+
+            if process.poll() is None:
+                try:
+                    process.wait(timeout=min(0.05, remaining))
+                except subprocess.TimeoutExpired:
+                    pass
+            else:
+                time.sleep(min(0.05, remaining))
+
+        if process.poll() is None:
+            process.wait()
+        _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
+        return
+
+    if process.poll() is not None:
+        return
+    try:
+        process.terminate()
+    except OSError:
+        return
+    try:
+        process.wait(timeout=_PROCESS_STOP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        try:
+            process.kill()
+        except OSError:
+            return
         process.wait()
-    _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
 
 
 def _stop_runtime_if_needed(
