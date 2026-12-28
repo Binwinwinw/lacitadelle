@@ -558,7 +558,7 @@ def test_get_allowed_models_returns_list():
             assert response.code == 200
             assert json.loads(response.read()) == {"models": []}
 
-        models = [r"C:\models\one.gguf", r"C:\models\two.gguf"]
+        models = ["/models/one.gguf", "/models/two.gguf"]
         citadelle_memory.set_setting(
             "allowed_models",
             json.dumps(models),

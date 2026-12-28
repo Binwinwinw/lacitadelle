@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import sqlite3
 import sys
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import citadelle_memory
@@ -47,6 +48,12 @@ def _get_allowed_models() -> list[str]:
         not isinstance(model_path, str) for model_path in models
     ):
         raise ValueError("allowed_models must be a JSON array of strings")
+    if platform.system() != "Windows":
+        return [
+            model_path
+            for model_path in models
+            if not PureWindowsPath(model_path).drive
+        ]
     return models
 
 

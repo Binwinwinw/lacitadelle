@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-8 — whitelist Linux sans chemins Windows
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/settings.py`, `dev/tests/test_linux_model_paths.py`, `dev/tests/test_admin_model.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher que l’interface Linux propose des modèles dont les chemins Windows résiduels sont impossibles à sélectionner, ce qui provoquait une réponse HTTP 400 lors du choix d’un modèle.
+**Impact** : les chemins Windows sont filtrés uniquement à la lecture de la whitelist sous Linux/macOS; la base SQLite reste inchangée jusqu’à une sauvegarde volontaire de la liste. Le modèle Linux valide reste visible et sélectionnable.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-7 — chemins de modèles Windows ignorés sous Unix
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
