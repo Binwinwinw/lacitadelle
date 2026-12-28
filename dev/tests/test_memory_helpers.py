@@ -149,6 +149,37 @@ def test_get_messages_for_user_isolated():
         assert get_messages_for_user(alice, 999, db_path=db_path) == []
 
 
+def test_index_messages_session_created_exists():
+    """L'index (session_id, created_at) doit exister sur messages après init_db."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        init_db(db_path)
+        from citadelle_memory import _connect
+        with _connect(db_path) as conn:
+            indexes = [
+                row["name"]
+                for row in conn.execute("PRAGMA index_list(messages)")
+            ]
+            assert "idx_messages_session_created" in indexes
+
+
+def test_index_messages_session_created_idempotent():
+    """Appeler migrate_to_v16 deux fois ne doit pas lever d'erreur."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        init_db(db_path)
+        from citadelle_memory import migrate_to_v16
+        migrate_to_v16(db_path)
+        migrate_to_v16(db_path)
+        from citadelle_memory import _connect
+        with _connect(db_path) as conn:
+            indexes = [
+                row["name"]
+                for row in conn.execute("PRAGMA index_list(messages)")
+            ]
+            assert "idx_messages_session_created" in indexes
+
+
 def test_get_messages_for_user_limit():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"

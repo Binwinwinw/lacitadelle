@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO AUDIT-LINUX-LOT-12 — index des messages par session
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/citadelle_memory.py`, `dev/tests/test_memory_helpers.py` et ce journal.
+**Raison** : accélérer la lecture des historiques en indexant les messages par session et date.
+**Impact** : migration v16 idempotente créée et appelée par `init_db`; validation SQLite directe réussie, `pytest` indisponible.
+
 ## [2026-12-28] GO AUDIT-LINUX-LOT-11 — arrêt complet du groupe runtime Unix
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

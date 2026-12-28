@@ -670,6 +670,16 @@ def migrate_to_v15(db_path: Path | None = None) -> None:
                 )
 
 
+def migrate_to_v16(db_path: Path | None = None) -> None:
+    """Ajoute l'index (session_id, created_at) sur messages pour les historiques longs."""
+    migrate_to_v15(db_path)
+    with _connect(db_path) as conn:
+        conn.executescript(
+            "CREATE INDEX IF NOT EXISTS idx_messages_session_created "
+            "ON messages(session_id, created_at)"
+        )
+
+
 def set_audit_actor(conn: sqlite3.Connection, actor_id: int | None) -> None:
     """Définit l'acteur dans la transaction BEGIN IMMEDIATE du DELETE."""
     conn.execute(
@@ -823,6 +833,7 @@ def init_db(db_path: Path | None = None) -> None:
     migrate_to_v13(db_path)
     migrate_to_v14(db_path)
     migrate_to_v15(db_path)
+    migrate_to_v16(db_path)
 
 
 def get_preferences(
