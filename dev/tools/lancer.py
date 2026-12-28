@@ -65,6 +65,7 @@ import bootstrap
 from citadelle_memory import get_setting
 import model_health
 from model_health import DEFAULT_MODEL, DEFAULT_MODEL_FILENAME
+from settings import get_default_model_for_env
 ENGINE_LOG = ASSETS_DIR / "engine.log"
 _RUNTIME_PROCESS_GROUPS: dict[int, int] = {}
 _PROCESS_STOP_TIMEOUT = 5.0

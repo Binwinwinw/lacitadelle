@@ -10,6 +10,7 @@ import json
 import os
 import platform
 import sqlite3
+import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path, PureWindowsPath
@@ -27,6 +28,50 @@ from paths import get_bundle_dir
 MODEL_PROFILE_CONFIG_PATH = get_bundle_dir() / "dev" / "tools" / "llamafile_config.json"
 PROMPT_FILE = Path(__file__).resolve().parent.joinpath("prompts", "system.txt")
 ORNITH_MODEL_FILENAME = "Ornith-1.5-9B-Q4_K_M.gguf"
+
+
+def detect_gpu_available() -> bool:
+    """Détecte si un GPU NVIDIA est disponible via nvidia-smi."""
+    try:
+        result = subprocess.run(
+            ["nvidia-smi"],
+            capture_output=True,
+            timeout=5,
+        )
+        return result.returncode == 0
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def detect_ram_gb() -> float:
+    """Détecte la RAM totale en Go."""
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    return kb / (1024 * 1024)
+    except (FileNotFoundError, ValueError, IndexError):
+        pass
+    return 0.0
+
+
+DEFAULT_MODEL_QWEN_4B = str(
+    get_bundle_dir() / "dev" / "tools" / "vendor" / "llamafile" / "Qwen3-4B-Q4_K_M.gguf"
+)
+DEFAULT_MODEL_QWEN_2B = str(
+    get_bundle_dir() / "models" / "Qwen3.5-2B-Q4_K_M.gguf"
+)
+
+
+def get_default_model_for_env() -> str:
+    """Retourne le chemin du modèle par défaut adapté à l'environnement."""
+    gpu = detect_gpu_available()
+    ram = detect_ram_gb()
+    if gpu and ram >= 6.0:
+        return DEFAULT_MODEL_QWEN_4B
+    return DEFAULT_MODEL_QWEN_2B
+
 MAX_CONTEXT_TOKENS = 8000  # 1 token ≈ 4 caractères
 DEFAULT_CHAT_RESPONSE_TOKENS = 2_048
 DEFAULT_MODEL_PATH = str(get_bundle_dir() / "models" / "Qwen3.5-2B-Q4_K_M.gguf")
@@ -125,7 +170,7 @@ def extract_model_name() -> str:
         if "no such table: settings" not in str(exc).lower():
             raise
         recommended_model = None
-    return Path(recommended_model or DEFAULT_MODEL_PATH).name
+    return Path(recommended_model or get_default_model_for_env()).name
 
 
 def _local_model_profile_config_path() -> Path:
