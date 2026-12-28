@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO AUDIT-LINUX-LOT-13 — modules structurés dans l’archive
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/creer_archive.py`, `dev/tests/test_cross_platform.py` et ce journal.
+**Raison** : inclure les deux modules de traitement structuré requis par le webchat dans l’archive de distribution.
+**Impact** : les fichiers sont ajoutés à l’allowlist; génération d’une archive temporaire et présence des deux modules vérifiées directement. `pytest` indisponible.
+
 ## [2026-12-28] GO AUDIT-LINUX-LOT-12 — index des messages par session
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

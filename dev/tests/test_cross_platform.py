@@ -128,6 +128,8 @@ def test_archive_includes_wrappers_and_executable_permissions(tmp_path, monkeypa
         assert set(creer_archive.ROOT_WRAPPERS) <= names
         assert "dev/tools/lancer.py" in names
         assert "dev/tools/install.py" in names
+        assert "dev/tools/nodes/structured_worker.py" in names
+        assert "dev/tools/nodes/extract_structured.py" in names
         assert not any(
             name.endswith((".gguf", ".exe"))
             or name in {"dist/llamafile-linux", "dist/llamafile-macos"}
