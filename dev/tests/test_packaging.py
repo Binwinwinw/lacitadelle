@@ -2,6 +2,8 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 TOOLS_DIR = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS_DIR))
 
@@ -9,10 +11,18 @@ import creer_archive
 import paths
 
 
+def _populate_archive_files(root: Path, skip: set[str] | None = None) -> None:
+    for name in creer_archive.ARCHIVE_FILES:
+        if skip and name in skip:
+            continue
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+
+
 def test_archive_excludes_unlisted_local_files(tmp_path, monkeypatch):
     monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
-    for name in creer_archive.ROOT_WRAPPERS:
-        (tmp_path / name).touch()
+    _populate_archive_files(tmp_path)
     unlisted = {
         "local_socle.txt",
         ".memory/secret.md",
@@ -26,6 +36,51 @@ def test_archive_excludes_unlisted_local_files(tmp_path, monkeypatch):
         path.touch()
 
     assert unlisted.isdisjoint(name for _, name in creer_archive.collect_files())
+
+
+def test_archive_rejects_missing_required_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
+    _populate_archive_files(tmp_path, {"dev/tools/chat.py"})
+
+    with pytest.raises(FileNotFoundError, match="Fichier requis absent"):
+        creer_archive.collect_files()
+
+
+def test_archive_rejects_non_regular_required_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
+    _populate_archive_files(tmp_path)
+    path = tmp_path / "dev/tools/chat.py"
+    path.unlink()
+    path.mkdir()
+
+    with pytest.raises(ValueError, match="Fichier requis non régulier"):
+        creer_archive.collect_files()
+
+
+def test_archive_rejects_oversized_required_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
+    _populate_archive_files(tmp_path)
+    (tmp_path / "dev/tools/chat.py").write_bytes(b"x")
+    monkeypatch.setattr(creer_archive, "MAX_FILE_SIZE", 0)
+
+    with pytest.raises(ValueError, match="Fichier requis trop volumineux"):
+        creer_archive.collect_files()
+
+
+def test_archive_rejects_symlink_required_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(creer_archive, "PROJECT_ROOT", tmp_path)
+    _populate_archive_files(tmp_path)
+    path = tmp_path / "dev/tools/chat.py"
+    path.unlink()
+    target = tmp_path / "outside.py"
+    target.write_text("pass", encoding="utf-8")
+    try:
+        path.symlink_to(target)
+    except OSError:
+        pytest.skip("Les liens symboliques ne sont pas disponibles")
+
+    with pytest.raises(ValueError, match="Fichier requis non régulier"):
+        creer_archive.collect_files()
 
 
 def test_archive_excludes_repository_map():

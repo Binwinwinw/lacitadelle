@@ -87,17 +87,21 @@ def collect_files() -> list[tuple[Path, str]]:
     """Retourne les fichiers du paquet et leurs chemins dans l'archive."""
     files: list[tuple[Path, str]] = []
 
-    for filename in ROOT_WRAPPERS:
-        path = PROJECT_ROOT / filename
-        if not path.is_file():
-            raise FileNotFoundError(f"Fichier requis absent : {path}")
-
     for name in ARCHIVE_FILES:
         path = PROJECT_ROOT / name
-        if not path.is_file() or path.resolve() != path:
-            continue
-        if path.stat().st_size <= MAX_FILE_SIZE:
-            files.append((path, name))
+        if path.is_symlink():
+            raise ValueError(f"Fichier requis non régulier : {path}")
+        if not path.exists():
+            raise FileNotFoundError(f"Fichier requis absent : {path}")
+        if not path.is_file():
+            raise ValueError(f"Fichier requis non régulier : {path}")
+        size = path.stat().st_size
+        if size > MAX_FILE_SIZE:
+            raise ValueError(
+                f"Fichier requis trop volumineux : {path} "
+                f"({size} octets; limite {MAX_FILE_SIZE} octets)"
+            )
+        files.append((path, name))
 
     return sorted(files, key=lambda item: item[1])
 

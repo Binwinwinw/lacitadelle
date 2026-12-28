@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-3 — archive complète et vérifiable
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/creer_archive.py`, `dev/tests/test_packaging.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher la création silencieuse d’une archive incomplète lorsqu’une entrée allowlistée est absente, non régulière, symbolique ou trop volumineuse.
+**Impact** : `collect_files()` échoue explicitement dans ces cas; l’allowlist reste fermée et les tests ciblés couvrent les fichiers manquant, non régulier, symbolique et trop volumineux. `pytest` n’est pas disponible dans l’environnement courant.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-2 — validation JSON des sessions
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
