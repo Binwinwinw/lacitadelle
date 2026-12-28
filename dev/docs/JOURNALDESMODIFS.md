@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-2 — validation JSON des sessions
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/static.py`, `dev/tests/test_api_sessions.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher qu’un JSON mal formé, un UTF-8 invalide ou un JSON non objet ferme la connexion de `POST /api/sessions` sans réponse.
+**Impact** : ces requêtes renvoient désormais HTTP 400 en JSON; les huit tests ciblés du flux sessions/messages passent et `py_compile` réussit.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-1 — persistance atomique du chat
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

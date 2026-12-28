@@ -52,6 +52,48 @@ def test_api_sessions_list_empty():
             assert json.loads(response.read().decode("utf-8"))["sessions"] == []
 
 
+def test_api_sessions_rejects_invalid_json():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        for body in (b"{invalid", b"\xff"):
+            request = urllib.request.Request(
+                f"{base_url}/api/sessions",
+                data=body,
+                headers={
+                    "Cookie": f"{SESSION_COOKIE_NAME}={token}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with open_no_redirect(opener, request) as response:
+                assert response.code == 400
+                assert json.loads(response.read().decode("utf-8")) == {
+                    "error": "Requête JSON invalide"
+                }
+
+
+def test_api_sessions_rejects_non_object_json():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        for body in (b"[]", b"null"):
+            request = urllib.request.Request(
+                f"{base_url}/api/sessions",
+                data=body,
+                headers={
+                    "Cookie": f"{SESSION_COOKIE_NAME}={token}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with open_no_redirect(opener, request) as response:
+                assert response.code == 400
+                assert json.loads(response.read().decode("utf-8")) == {
+                    "error": "Requête JSON invalide"
+                }
+
+
 def test_api_sessions_create_and_list():
     with api_test_context() as (base_url, opener, db_path):
         create_test_user(db_path, "alice", "secret123")
@@ -151,6 +193,8 @@ def run_all():
     tests = [
         test_api_sessions_requires_auth,
         test_api_sessions_list_empty,
+        test_api_sessions_rejects_invalid_json,
+        test_api_sessions_rejects_non_object_json,
         test_api_sessions_create_and_list,
         test_api_sessions_isolation,
         test_api_messages_get_own,

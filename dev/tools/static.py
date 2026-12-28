@@ -176,7 +176,18 @@ def handle_post_api_sessions(handler: Any) -> None:
     except (TypeError, ValueError):
         error_response(handler, "Requête invalide", HTTPStatus.BAD_REQUEST)
         return
-    body = _json.loads(_read_post_body(handler, length).decode("utf-8")) if length else {}
+    try:
+        body = (
+            _json.loads(_read_post_body(handler, length).decode("utf-8"))
+            if length
+            else {}
+        )
+    except (_json.JSONDecodeError, UnicodeDecodeError):
+        error_response(handler, "Requête JSON invalide", HTTPStatus.BAD_REQUEST)
+        return
+    if not isinstance(body, dict):
+        error_response(handler, "Requête JSON invalide", HTTPStatus.BAD_REQUEST)
+        return
     title = body.get("title")
     if title is not None and not isinstance(title, str):
         error_response(handler, "Titre invalide", HTTPStatus.BAD_REQUEST)
