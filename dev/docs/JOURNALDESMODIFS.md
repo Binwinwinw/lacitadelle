@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO DEV-PREPUSH-TRACE — consignation des lots Linux 11 à 13
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : consigner les commits 86b01e6, 96e4263 et e177891 ainsi que l’état de la revue pré-push.
+**Impact** : chronologie de session et traçabilité par commit alignées; aucun changement de comportement.
+
 ## [2026-12-28] GO AUDIT-LINUX-LOT-13 — modules structurés dans l’archive
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
