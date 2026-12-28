@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-9 — arrêt du runtime Unix avec le proxy
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`, `dev/tests/test_lancer_process_group.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher que le runtime llamafile reste ouvert sur le port 8080 après l’arrêt du proxy Linux ou macOS.
+**Impact** : le runtime prêt est arrêté sous Linux/macOS; le comportement Windows, où sa console reste disponible, est conservé. Le contrat est couvert par quatre tests ciblés par système.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-8 — whitelist Linux sans chemins Windows
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

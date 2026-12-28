@@ -439,6 +439,18 @@ def _stop_process(process: subprocess.Popen | None) -> None:
     _RUNTIME_PROCESS_GROUPS.pop(process.pid, None)
 
 
+def _stop_runtime_if_needed(
+    runtime_process: subprocess.Popen | None,
+    app_ready: bool,
+) -> None:
+    """Arrête le runtime Unix, mais le laisse vivre sous Windows prêt."""
+    if runtime_process is None:
+        return
+    if app_ready and platform.system() == "Windows":
+        return
+    _stop_process(runtime_process)
+
+
 def main() -> int:
     runtime_process = None
     app_ready = False
@@ -571,8 +583,8 @@ def main() -> int:
                 raise LauncherError("Le proxy s'est arrêté.")
             time.sleep(0.2)
     except KeyboardInterrupt:
-        print("\nArrêt du proxy...")
-        if app_ready:
+        print("\nArrêt de La Citadelle...")
+        if app_ready and platform.system() == "Windows":
             print(
                 "Le serveur llamafile reste actif sur le port 8080. "
                 "Fermez sa console manuellement si nécessaire."
@@ -583,8 +595,7 @@ def main() -> int:
         return 1
     finally:
         _stop_process(proxy_process)
-        if not app_ready and runtime_process is not None:
-            _stop_process(runtime_process)
+        _stop_runtime_if_needed(runtime_process, app_ready)
         if proxy_thread is not None:
             proxy_thread.join(timeout=1)
         if proxy_process is not None and proxy_process.stdout is not None:

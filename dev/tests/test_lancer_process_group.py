@@ -2,12 +2,49 @@ import os
 import sys
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import lancer
+
+
+def test_stops_ready_runtime_on_linux():
+    runtime = object()
+    with patch.object(lancer.platform, "system", return_value="Linux"):
+        with patch.object(lancer, "_stop_process") as stop_process:
+            lancer._stop_runtime_if_needed(runtime, app_ready=True)
+
+    stop_process.assert_called_once_with(runtime)
+
+
+def test_stops_ready_runtime_on_macos():
+    runtime = object()
+    with patch.object(lancer.platform, "system", return_value="Darwin"):
+        with patch.object(lancer, "_stop_process") as stop_process:
+            lancer._stop_runtime_if_needed(runtime, app_ready=True)
+
+    stop_process.assert_called_once_with(runtime)
+
+
+def test_keeps_ready_runtime_on_windows():
+    runtime = object()
+    with patch.object(lancer.platform, "system", return_value="Windows"):
+        with patch.object(lancer, "_stop_process") as stop_process:
+            lancer._stop_runtime_if_needed(runtime, app_ready=True)
+
+    stop_process.assert_not_called()
+
+
+def test_stops_unready_runtime_on_windows():
+    runtime = object()
+    with patch.object(lancer.platform, "system", return_value="Windows"):
+        with patch.object(lancer, "_stop_process") as stop_process:
+            lancer._stop_runtime_if_needed(runtime, app_ready=False)
+
+    stop_process.assert_called_once_with(runtime)
 
 
 def test_stops_unix_runtime_process_group_after_parent_exit(tmp_path):
