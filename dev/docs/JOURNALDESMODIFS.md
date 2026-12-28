@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-10 — refus d’un port runtime HTTP occupé
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`, `dev/tests/test_cross_platform.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher le lanceur de prendre un ancien serveur llamafile pour le nouveau processus lorsque le port 8080 est déjà occupé.
+**Impact** : le démarrage échoue avant création d’un nouveau runtime avec un message explicite; les tests vérifient le refus du port occupé et l’absence de lancement.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-9 — arrêt du runtime Unix avec le proxy
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

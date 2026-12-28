@@ -8,6 +8,7 @@ import os
 import platform
 import shlex
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -239,6 +240,17 @@ def _read_engine_error() -> str:
         return ""
 
 
+def _ensure_runtime_port_available(host: str, port: int) -> None:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind((host, port))
+    except OSError as exc:
+        raise LauncherError(
+            f"Le port HTTP du runtime {host}:{port} est déjà utilisé. "
+            "Arrêtez le processus llamafile existant avant de relancer La Citadelle."
+        ) from exc
+
+
 def _try_models_in_cascade(
     binary: Path,
     candidates: list[Path],
@@ -246,6 +258,7 @@ def _try_models_in_cascade(
     *,
     db_path: Path | None = None,
 ) -> tuple[subprocess.Popen, Path]:
+    _ensure_runtime_port_available("127.0.0.1", 8080)
     failures: list[str] = []
     for candidate in candidates[:3]:
         ENGINE_LOG.parent.mkdir(parents=True, exist_ok=True)

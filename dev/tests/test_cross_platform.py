@@ -1,5 +1,6 @@
 import json
 import shlex
+import socket
 import sys
 import zipfile
 from pathlib import Path
@@ -165,6 +166,35 @@ def test_archive_normalizes_shell_wrapper_line_endings(tmp_path, monkeypatch):
             assert content.startswith(b"#!/usr/bin/env bash\n")
             mode = archive.getinfo(name).external_attr >> 16 & 0o777
             assert mode == 0o755
+
+
+def test_runtime_port_check_rejects_occupied_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        with pytest.raises(lancer.LauncherError, match="déjà utilisé"):
+            lancer._ensure_runtime_port_available("127.0.0.1", port)
+
+
+def test_cascade_does_not_start_runtime_when_port_is_occupied(
+    tmp_path,
+    monkeypatch,
+):
+    def refuse_port(*_args):
+        raise lancer.LauncherError("port occupé")
+
+    start_runtime = MagicMock()
+    monkeypatch.setattr(lancer, "_ensure_runtime_port_available", refuse_port)
+    monkeypatch.setattr(lancer, "start_llamafile", start_runtime)
+
+    with pytest.raises(lancer.LauncherError, match="port occupé"):
+        lancer._try_models_in_cascade(
+            tmp_path / "llamafile",
+            [tmp_path / "model.gguf"],
+        )
+
+    start_runtime.assert_not_called()
 
 
 def test_lancer_uses_sh_c_on_unix(tmp_path):
