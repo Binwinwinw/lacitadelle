@@ -25,10 +25,11 @@ def get_user_data_dir() -> Path:
     elif system == "Darwin":
         base = Path.home() / "Library" / "Application Support"
     else:
-        base = Path(
-            os.environ.get("XDG_DATA_HOME")
-            or Path.home() / ".local" / "share"
-        )
+        xdg_data_home = os.environ.get("XDG_DATA_HOME")
+        if xdg_data_home and Path(xdg_data_home).is_absolute():
+            base = Path(xdg_data_home)
+        else:
+            base = Path.home() / ".local" / "share"
     return base / APP_NAME
 
 

@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-4 — chemin XDG Linux absolu
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/paths.py`, `dev/tests/test_packaging.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher qu’un `XDG_DATA_HOME` relatif fasse dépendre les données persistantes Linux du répertoire courant.
+**Impact** : les valeurs XDG relatives sont ignorées au profit de `~/.local/share`; les chemins absolus restent inchangés et le comportement est couvert par une validation ciblée.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-3 — archive complète et vérifiable
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

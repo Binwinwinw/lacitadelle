@@ -130,6 +130,17 @@ def test_get_user_data_dir_linux(tmp_path):
         assert paths.get_user_data_dir() == data_home / "LaCitadelle"
 
 
+def test_get_user_data_dir_linux_ignores_relative_xdg_home(tmp_path):
+    with (
+        patch("paths.platform.system", return_value="Linux"),
+        patch("paths.Path.home", return_value=tmp_path),
+        patch.dict("os.environ", {"XDG_DATA_HOME": "relative-data"}),
+    ):
+        assert paths.get_user_data_dir() == (
+            tmp_path / ".local" / "share" / "LaCitadelle"
+        )
+
+
 def test_get_app_dir_in_development():
     with patch.object(paths.sys, "frozen", False, create=True):
         assert paths.get_app_dir() == Path(__file__).resolve().parents[2]
