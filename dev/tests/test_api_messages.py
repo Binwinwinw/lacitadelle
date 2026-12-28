@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import sqlite3
 import sys
 import urllib.request
 from pathlib import Path
@@ -117,6 +118,34 @@ def test_post_message_limits(body, ensure_ascii, status, error):
             call.assert_not_called()
 
 
+def test_post_message_persistence_error_returns_json_error():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = create_session(opener, base_url, token)
+        with (
+            patch.object(login_server, "call_llamafile", return_value="Bonjour!"),
+            patch.object(
+                citadelle_memory,
+                "add_message_pair",
+                side_effect=sqlite3.OperationalError("disk full"),
+            ),
+        ):
+            response = api_post_message(
+                opener,
+                base_url,
+                token,
+                session_id,
+                {"content": "Salut"},
+            )
+
+        with response:
+            assert response.code == 500
+            assert json.loads(response.read().decode("utf-8")) == {
+                "error": "Impossible d'enregistrer la conversation"
+            }
+
+
 def test_post_message_no_auth():
     with api_test_context() as (base_url, opener, _):
         with patch.object(login_server, "call_llamafile") as call:
@@ -201,6 +230,7 @@ def test_post_message_llamafile_error():
 def run_all():
     tests = [
         test_post_message_ok,
+        test_post_message_persistence_error_returns_json_error,
         test_post_message_no_auth,
         test_post_message_other_user,
         test_post_message_empty_content,

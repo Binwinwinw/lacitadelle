@@ -1357,8 +1357,23 @@ def handle_post_message(
         )
         return
 
-    citadelle_memory.add_message(session_id, "user", content)
-    citadelle_memory.add_message(session_id, "assistant", response_text)
+    try:
+        citadelle_memory.add_message_pair(
+            session_id,
+            content,
+            response_text,
+        )
+    except sqlite3.Error as exc:
+        sys.stderr.write(
+            "[messages] Conversation could not be saved "
+            f"({type(exc).__name__})\n"
+        )
+        error_response(
+            handler,
+            "Impossible d'enregistrer la conversation",
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+        )
+        return
     json_response(
         handler,
         {"assistant_message": {"role": "assistant", "content": response_text}},

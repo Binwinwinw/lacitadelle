@@ -949,6 +949,36 @@ def add_message(
         return cur.lastrowid
 
 
+def add_message_pair(
+    session_id: int,
+    user_content: str,
+    assistant_content: str,
+    db_path: Path | None = None,
+) -> tuple[int, int]:
+    """Ajoute la question et la réponse dans une transaction atomique."""
+    now = _utcnow()
+    with _connect(db_path) as conn:
+        message_ids: list[int] = []
+        for role, content in (
+            ("user", user_content),
+            ("assistant", assistant_content),
+        ):
+            cursor = conn.execute(
+                "INSERT INTO messages "
+                "(session_id, role, content, created_at, metadata) "
+                "VALUES (?, ?, ?, ?, NULL)",
+                (session_id, role, content, now),
+            )
+            if cursor.lastrowid is None:
+                raise MemoryError_("Impossible de récupérer l'identifiant du message")
+            message_ids.append(cursor.lastrowid)
+            conn.execute(
+                "UPDATE sessions SET updated_at = ? WHERE id = ?",
+                (now, session_id),
+            )
+        return message_ids[0], message_ids[1]
+
+
 def get_messages(
     session_id: int,
     limit: int | None = None,

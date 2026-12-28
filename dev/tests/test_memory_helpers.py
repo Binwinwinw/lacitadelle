@@ -1,13 +1,17 @@
 """Tests unitaires pour les helpers SQLite filtrés par user_id."""
 
+import sqlite3
 import sys
 import tempfile
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from citadelle_memory import (
     add_message,
+    add_message_pair,
     get_messages_for_user,
     get_session_for_user,
     init_db,
@@ -99,6 +103,36 @@ def test_get_session_for_user_other():
         assert get_session_for_user(bob, 999, db_path=db_path) is None
 
 
+def test_add_message_pair_rolls_back_when_second_insert_fails():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        db_path = Path(temp_dir) / "test.db"
+        alice = _create_user(db_path, "alice")
+        session_id = _create_session_for_user(db_path, alice, "Atomic chat")
+        from citadelle_memory import _connect
+
+        with _connect(db_path) as conn:
+            conn.execute(
+                "CREATE TRIGGER fail_assistant_insert "
+                "BEFORE INSERT ON messages "
+                "WHEN NEW.role = 'assistant' "
+                "BEGIN SELECT RAISE(ABORT, 'assistant insert failed'); END"
+            )
+
+        with pytest.raises(sqlite3.IntegrityError):
+            add_message_pair(
+                session_id,
+                "Question",
+                "Réponse",
+                db_path=db_path,
+            )
+
+        with _connect(db_path) as conn:
+            assert conn.execute(
+                "SELECT COUNT(*) FROM messages WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()[0] == 0
+
+
 def test_get_messages_for_user_isolated():
     with tempfile.TemporaryDirectory() as temp_dir:
         db_path = Path(temp_dir) / "test.db"
@@ -139,6 +173,7 @@ def run_all():
         test_list_sessions_for_user_isolated,
         test_get_session_for_user_own,
         test_get_session_for_user_other,
+        test_add_message_pair_rolls_back_when_second_insert_fails,
         test_get_messages_for_user_isolated,
         test_get_messages_for_user_limit,
     ]

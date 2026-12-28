@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-1 — persistance atomique du chat
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/citadelle_memory.py`, `dev/tools/chat.py`, `dev/tests/test_memory_helpers.py`, `dev/tests/test_api_messages.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : corriger la sauvegarde non-stream qui pouvait laisser un message utilisateur orphelin et fermer la connexion sans réponse après une erreur SQLite.
+**Impact** : les deux messages sont enregistrés dans une transaction unique; une erreur SQLite renvoie maintenant `500` en JSON. Le rollback atomique et la réponse HTTP d’erreur sont couverts par des tests ciblés; `pytest` n’est pas disponible dans l’environnement courant.
+
 ## [2026-12-26] GO 14-CONCURRENCE — outil de mesure de capacité concurrente
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
