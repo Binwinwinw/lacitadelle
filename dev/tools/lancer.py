@@ -53,7 +53,7 @@ PROXY_LOG = (
     if IS_FROZEN
     else PROJECT_ROOT / "dist" / "proxy.log"
 )
-# Fallback intégré : Qwen3-4B, disponible lors d'une première installation.
+# Fallback intégré : Qwen3.5-2B, disponible lors d'une première installation.
 # Ornith local est préféré s'il existe et figure dans la whitelist.
 ORNITH_MODEL_FILENAME = "Ornith-1.5-9B-Q4_K_M.gguf"
 RUNTIME_URL = "http://127.0.0.1:8080/v1/models"

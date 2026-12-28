@@ -17,7 +17,7 @@ from paths import get_assets_dir, get_bundle_dir, is_frozen
 from security_log import log_security
 
 PROJECT_ROOT = get_bundle_dir()
-DEFAULT_MODEL_FILENAME = "Qwen3-4B-Q4_K_M.gguf"
+DEFAULT_MODEL_FILENAME = "Qwen3.5-2B-Q4_K_M.gguf"
 if is_frozen():
     DEFAULT_MODEL = get_assets_dir() / DEFAULT_MODEL_FILENAME
 else:
