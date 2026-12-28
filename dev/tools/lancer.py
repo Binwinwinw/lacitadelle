@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from contextlib import redirect_stderr, suppress
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from queue import Empty, Queue
 
 if getattr(sys, "frozen", False) and sys.argv[1:] == [
@@ -179,7 +179,10 @@ def _read_current_model() -> Path | None:
 def _absolute_model_path(value: str | Path | None) -> Path | None:
     if value is None:
         return None
-    path = Path(value).expanduser()
+    raw_value = str(value).strip()
+    if platform.system() != "Windows" and PureWindowsPath(raw_value).drive:
+        return None
+    path = Path(raw_value).expanduser()
     if path.is_absolute():
         return path
     return (ASSETS_DIR if IS_FROZEN else PROJECT_ROOT) / path

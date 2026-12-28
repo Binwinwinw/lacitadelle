@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-7 — chemins de modèles Windows ignorés sous Unix
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/lancer.py`, `dev/tests/test_linux_model_paths.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : empêcher qu’un chemin de modèle Windows conservé dans une base déplacée sous Linux soit préfixé par la racine Linux et affiché comme un faux chemin local.
+**Impact** : les chemins avec lecteur ou partage Windows sont ignorés par le résolveur Linux/macOS; les chemins absolus Linux restent inchangés. La base utilisateur n’est pas réécrite et le modèle Linux par défaut continue d’être utilisé.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-6 — wrappers Unix exécutables
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
