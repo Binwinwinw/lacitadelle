@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-27] GO AUDIT-LINUX-LOT-6 — wrappers Unix exécutables
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tests/test_linux_wrappers.py`, `dev/docs/JOURNALDEBORD.md` et ce journal.
+**Raison** : détecter immédiatement un checkout Linux dans lequel les wrappers d’installation ou de lancement ont perdu leur bit d’exécution, ce qui faisait échouer `./install.sh` avant même l’appel à Python.
+**Impact** : les quatre wrappers `.sh` et `.command` sont vérifiés comme exécutables hors Windows; les modes Git `100755`, les fins de ligne et les permissions `0755` dans l’archive sont conservés. Le checkout local a été corrigé par `chmod +x`; l’installation complète n’a pas été lancée afin d’éviter un téléchargement du runtime et du modèle.
+
 ## [2026-12-27] GO AUDIT-LINUX-LOT-5 — arrêt complet du runtime Unix
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
