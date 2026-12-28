@@ -125,6 +125,14 @@ termine avec un message indiquant l'échec des modèles candidats. Il ne
 réessaie pas indéfiniment et ne laisse pas le port occupé par un moteur
 qu'il vient de lancer.
 
+Sélection automatique du modèle par défaut selon l'environnement :
+
+Le lanceur détecte la présence d'un GPU (via nvidia-smi) et la RAM totale
+au démarrage. Si un GPU est détecté et que la RAM dépasse 6 Go, le modèle
+par défaut est Qwen3-4B (2,4 Go, meilleure qualité). Sinon, le modèle par
+défaut est Qwen3.5-2B (1,28 Go, adapté aux machines sans GPU avec 4 Go de
+RAM). Ce comportement peut être overridé manuellement via l'admin.
+
 ## Limites de concurrence
 
 Serveur mono-thread : une requête lente bloque les suivantes.

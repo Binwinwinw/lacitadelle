@@ -3497,3 +3497,16 @@ lorsqu'il réussit; les suivants ne sont pas essayés. La cascade ne se poursuit
 qu'en cas d'échec du candidat en cours. La validation ciblée en copie jetable
 a donné 47 PASS et un échec toléré de `test_v7_is_idempotent`.
 `previous_model_path` reste utilisable pour un retour arrière manuel.
+
+## [2026-12-28] Modèle par défaut Qwen3.5-2B avec calibration GPU/RAM
+
+**Contexte** : le modèle par défaut Qwen3-4B (2,4 Go) est inadapté aux machines sans GPU avec 4 Go de RAM. Le chargement échoue ou est trop lent. Un modèle plus léger (Qwen3.5-2B, 1,28 Go) a été testé et validé comme bon candidat.
+
+**Décision(s)** :
+
+1. Remplacer le modèle par défaut Qwen3-4B par Qwen3.5-2B dans settings.py, model_health.py, citadelle_memory.py et lancer.py.
+2. Ajouter detect_gpu_available() et detect_ram_gb() dans settings.py pour détecter l'environnement.
+3. Ajouter get_default_model_for_env() qui sélectionne Qwen3-4B si GPU et ≥ 6 Go RAM, sinon Qwen3.5-2B.
+4. Intégrer la sélection dans get_default_model() de lancer.py et extract_model_name() de settings.py.
+
+**Conséquences** : le démarrage nominal utilise Qwen3.5-2B sur les machines sans GPU. Les machines avec GPU et ≥ 6 Go RAM utilisent Qwen3-4B. L'admin peut toujours changer le modèle manuellement via /settings.
