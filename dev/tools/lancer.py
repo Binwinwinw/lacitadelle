@@ -21,9 +21,7 @@ from contextlib import redirect_stderr
 from pathlib import Path, PureWindowsPath
 from queue import Empty, Queue
 
-if getattr(sys, "frozen", False) and sys.argv[1:] == [
-    "--citadelle-structured-worker"
-]:
+if getattr(sys, "frozen", False) and sys.argv[1:] == ["--citadelle-structured-worker"]:
     sys.path.insert(0, str(Path(sys._MEIPASS) / "dev" / "tools"))
     from nodes.structured_worker import main as structured_worker_main
 
@@ -34,11 +32,7 @@ from paths import get_assets_dir, get_bundle_dir, get_data_dir, is_frozen
 IS_FROZEN = is_frozen()
 PROJECT_ROOT = get_bundle_dir()
 TOOLS_DIR = PROJECT_ROOT / "dev" / "tools"
-ASSETS_DIR = (
-    get_assets_dir()
-    if IS_FROZEN
-    else PROJECT_ROOT / "dist"
-)
+ASSETS_DIR = get_assets_dir() if IS_FROZEN else PROJECT_ROOT / "dist"
 RUNTIME_OPTIONS = (
     "--nologo",
     "--log-timestamps",
@@ -49,9 +43,7 @@ MODEL_HEALTH_SCRIPT = TOOLS_DIR / "model_health.py"
 PROXY_SCRIPT = TOOLS_DIR / "login_server.py"
 CURRENT_MODEL_FILE = ASSETS_DIR / ".current_model"
 PROXY_LOG = (
-    get_data_dir() / "proxy.log"
-    if IS_FROZEN
-    else PROJECT_ROOT / "dist" / "proxy.log"
+    get_data_dir() / "proxy.log" if IS_FROZEN else PROJECT_ROOT / "dist" / "proxy.log"
 )
 # Fallback intégré : Qwen3.5-2B, disponible lors d'une première installation.
 # Ornith local est préféré s'il existe et figure dans la whitelist.
@@ -62,10 +54,11 @@ APP_URL = "http://localhost:8081"
 
 sys.path.insert(0, str(TOOLS_DIR))
 import bootstrap
-from citadelle_memory import get_setting
 import model_health
+from citadelle_memory import get_setting
 from model_health import DEFAULT_MODEL, DEFAULT_MODEL_FILENAME
 from settings import get_default_model_for_env
+
 ENGINE_LOG = ASSETS_DIR / "engine.log"
 _RUNTIME_PROCESS_GROUPS: dict[int, int] = {}
 _PROCESS_STOP_TIMEOUT = 5.0
@@ -80,17 +73,13 @@ def get_default_model() -> Path:
     try:
         raw_models = get_setting("allowed_models")
     except sqlite3.Error as exc:
-        raise LauncherError(
-            "Impossible de lire la whitelist des modèles."
-        ) from exc
+        raise LauncherError("Impossible de lire la whitelist des modèles.") from exc
 
     if raw_models is not None:
         try:
             models = json.loads(raw_models)
         except json.JSONDecodeError as exc:
-            raise LauncherError(
-                "La whitelist des modèles est invalide."
-            ) from exc
+            raise LauncherError("La whitelist des modèles est invalide.") from exc
         if not isinstance(models, list) or any(
             not isinstance(model, str) or not model.strip() for model in models
         ):
@@ -105,11 +94,7 @@ def get_default_model() -> Path:
             ):
                 return path
 
-    return (
-        DEFAULT_MODEL
-        if DEFAULT_MODEL.is_absolute()
-        else PROJECT_ROOT / DEFAULT_MODEL
-    )
+    return Path(get_default_model_for_env())
 
 
 def get_runtime_binary() -> Path:
@@ -201,7 +186,7 @@ def _model_fallback_candidates(
     )
     previous_value = get_setting("previous_model_path")
     previous = _absolute_model_path(previous_value)
-    candidates = [selected, previous, DEFAULT_MODEL]
+    candidates = [selected, previous, Path(get_default_model_for_env())]
 
     excluded = (
         os.path.normcase(str(exclude.resolve(strict=False))).casefold()
@@ -221,10 +206,13 @@ def _model_fallback_candidates(
         if not candidate.is_file():
             print(f"Modèle candidat indisponible : {candidate}")
             continue
-        if _run_model_health(
-            ["--check-whitelist", str(candidate)],
-            proxy_log,
-        ) != 0:
+        if (
+            _run_model_health(
+                ["--check-whitelist", str(candidate)],
+                proxy_log,
+            )
+            != 0
+        ):
             print(f"Modèle candidat refusé par la whitelist : {candidate}")
             continue
         valid.append(candidate)
@@ -308,10 +296,14 @@ def _default_model(*, check_whitelist: bool, proxy_log: Path) -> Path:
     model_path = get_default_model()
     if not model_path.is_file():
         raise LauncherError(f"Le modèle par défaut est introuvable : {model_path}")
-    if check_whitelist and _run_model_health(
-        ["--check-whitelist", str(model_path)],
-        proxy_log,
-    ) != 0:
+    if (
+        check_whitelist
+        and _run_model_health(
+            ["--check-whitelist", str(model_path)],
+            proxy_log,
+        )
+        != 0
+    ):
         raise LauncherError("Le modèle par défaut n'est pas dans la whitelist.")
     print(f"Utilisation du modèle par défaut : {model_path}")
     return model_path
@@ -497,6 +489,7 @@ def main() -> int:
     output_queue: Queue[str | None] = Queue()
     if IS_FROZEN and sys.argv[1:] == ["--citadelle-proxy"]:
         import login_server
+
         return login_server.main()
 
     for stream in (sys.stdout, sys.stderr):
@@ -505,10 +498,7 @@ def main() -> int:
     try:
         system = platform.system()
         binary = get_runtime_binary()
-        if IS_FROZEN and (
-            not binary.is_file()
-            or not DEFAULT_MODEL.is_file()
-        ):
+        if IS_FROZEN and (not binary.is_file() or not DEFAULT_MODEL.is_file()):
             print("Première installation : téléchargement des composants requis...")
             result = bootstrap.main(system=system)
             if result != 0:
@@ -547,9 +537,7 @@ def main() -> int:
         )
 
         print("Démarrage du proxy de login (port 8081)...")
-        proxy_process, proxy_thread, proxy_log_file = _start_proxy_process(
-            output_queue
-        )
+        proxy_process, proxy_thread, proxy_log_file = _start_proxy_process(output_queue)
         _wait_for_service(
             proxy_process,
             PROXY_URL,
@@ -601,8 +589,8 @@ def main() -> int:
                     fallback_candidates,
                     PROXY_LOG,
                 )
-                proxy_process, proxy_thread, proxy_log_file = (
-                    _start_proxy_process(output_queue)
+                proxy_process, proxy_thread, proxy_log_file = _start_proxy_process(
+                    output_queue
                 )
                 _wait_for_service(
                     proxy_process,
@@ -612,9 +600,7 @@ def main() -> int:
                     None if getattr(sys, "frozen", False) else output_queue,
                 )
                 app_ready = True
-                print(
-                    f"La Citadelle a repris avec le modèle : {model_path}"
-                )
+                print(f"La Citadelle a repris avec le modèle : {model_path}")
                 continue
             if proxy_process.poll() is not None:
                 raise LauncherError("Le proxy s'est arrêté.")
