@@ -104,7 +104,8 @@ exemple), relancer La Citadelle sans avoir à arrêter manuellement llamafile.
 Après un démarrage réussi, l'arrêt du proxy laisse le moteur llamafile actif.
 
 Le lanceur construit les candidats dans cet ordre : modèle sélectionné,
-modèle précédent, puis modèle par défaut fourni (Qwen3-4B). Les fichiers
+modèle précédent, puis modèle par défaut fourni (Qwen3.5-2B, ou Qwen3-4B si
+GPU détecté et ≥ 6 Go de RAM). Les fichiers
 absents ou refusés par la whitelist sont écartés. Il tente les candidats
 disponibles dans cet ordre, passe au suivant si une tentative échoue et
 s'arrête au premier succès. Si le modèle sélectionné démarre correctement,
