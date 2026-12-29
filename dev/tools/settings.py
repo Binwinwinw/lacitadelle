@@ -19,6 +19,8 @@ from typing import Any
 import citadelle_memory
 from citadelle_memory import (
     DB_PATH as MEMORY_DB_PATH,
+)
+from citadelle_memory import (
     get_setting,
     set_preferences,
     set_setting,
@@ -60,21 +62,30 @@ DEFAULT_MODEL_QWEN_4B = str(
     get_bundle_dir() / "dev" / "tools" / "vendor" / "llamafile" / "Qwen3-4B-Q4_K_M.gguf"
 )
 DEFAULT_MODEL_QWEN_2B = str(
-    get_bundle_dir() / "models" / "Qwen3.5-2B-Q4_K_M.gguf"
+    get_bundle_dir()
+    / "dev"
+    / "tools"
+    / "vendor"
+    / "llamafile"
+    / "Qwen3.5-2B-Q4_K_M.gguf"
 )
 
 
 def get_default_model_for_env() -> str:
-    """Retourne le chemin du modèle par défaut adapté à l'environnement."""
-    gpu = detect_gpu_available()
-    ram = detect_ram_gb()
-    if gpu and ram >= 6.0:
-        return DEFAULT_MODEL_QWEN_4B
+    """Retourne le chemin du modèle par défaut (Qwen3.5-2B pour compatibilité maximale)."""
     return DEFAULT_MODEL_QWEN_2B
+
 
 MAX_CONTEXT_TOKENS = 8000  # 1 token ≈ 4 caractères
 DEFAULT_CHAT_RESPONSE_TOKENS = 2_048
-DEFAULT_MODEL_PATH = str(get_bundle_dir() / "models" / "Qwen3.5-2B-Q4_K_M.gguf")
+DEFAULT_MODEL_PATH = str(
+    get_bundle_dir()
+    / "dev"
+    / "tools"
+    / "vendor"
+    / "llamafile"
+    / "Qwen3.5-2B-Q4_K_M.gguf"
+)
 LLAMAFILE_URL = "http://127.0.0.1:8080/v1/chat/completions"
 LLAMAFILE_MODELS_URL = "http://127.0.0.1:8080/v1/models"
 LLAMAFILE_PROXY_TIMEOUT = 60
@@ -95,9 +106,7 @@ def _get_allowed_models() -> list[str]:
         raise ValueError("allowed_models must be a JSON array of strings")
     if platform.system() != "Windows":
         return [
-            model_path
-            for model_path in models
-            if not PureWindowsPath(model_path).drive
+            model_path for model_path in models if not PureWindowsPath(model_path).drive
         ]
     return models
 
@@ -108,12 +117,11 @@ def get_recommended_model() -> str | None:
         path = Path(model_path).expanduser()
         if not path.is_absolute():
             path = get_bundle_dir() / path
-        if (
-            path.name.casefold() == ORNITH_MODEL_FILENAME.casefold()
-            and path.is_file()
-        ):
+        if path.name.casefold() == ORNITH_MODEL_FILENAME.casefold() and path.is_file():
             return str(path.resolve())
     return None
+
+
 LOCAL_PROFILE_CONFIG_WARNINGS: set[tuple[str, str]] = set()
 
 
@@ -190,11 +198,7 @@ def _warn_local_profile_config(path: Path, cause: str) -> None:
 
 def _valid_local_profile_value(key: str, value: Any) -> bool:
     if key in {"context_budget_tokens", "max_response_tokens"}:
-        return (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and value > 0
-        )
+        return isinstance(value, int) and not isinstance(value, bool) and value > 0
     if key == "thinking_toggle":
         return isinstance(value, bool)
     return False
@@ -205,7 +209,9 @@ def _load_model_profile_config() -> dict:
         with MODEL_PROFILE_CONFIG_PATH.open("r", encoding="utf-8") as config_file:
             config = json.load(config_file)
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise ValueError("Impossible de lire la configuration des profils modèle") from exc
+        raise ValueError(
+            "Impossible de lire la configuration des profils modèle"
+        ) from exc
     if not isinstance(config, dict):
         raise ValueError("La configuration des profils modèle doit être un objet")
 
@@ -308,17 +314,13 @@ def _get_chat_model_profile(model_name: str) -> ChatModelProfile:
         or isinstance(context_budget, bool)
         or context_budget <= 0
     ):
-        raise ValueError(
-            f"context_budget_tokens invalide pour le modèle {model_name}"
-        )
+        raise ValueError(f"context_budget_tokens invalide pour le modèle {model_name}")
     if (
         not isinstance(max_response, int)
         or isinstance(max_response, bool)
         or max_response <= 0
     ):
-        raise ValueError(
-            f"max_response_tokens invalide pour le modèle {model_name}"
-        )
+        raise ValueError(f"max_response_tokens invalide pour le modèle {model_name}")
     if not isinstance(thinking_toggle, bool):
         raise ValueError(f"thinking_toggle invalide pour le modèle {model_name}")
 
@@ -336,9 +338,12 @@ def load_system_prompt(
 ) -> str:
     """Charge le prompt Nexxus et injecte le contexte de cette requête."""
     try:
-        template = Path(__file__).resolve().parent.joinpath(
-            "prompts", "system.txt"
-        ).read_text(encoding="utf-8")
+        template = (
+            Path(__file__)
+            .resolve()
+            .parent.joinpath("prompts", "system.txt")
+            .read_text(encoding="utf-8")
+        )
     except FileNotFoundError:
         template = FALLBACK_SYSTEM_PROMPT
     return template.format(
@@ -365,11 +370,11 @@ def get_user_role(user_id: int) -> str | None:
 def handle_get_preferences(handler: Any) -> None:
     """GET /api/preferences : retourne le nom et les préférences du user."""
     from auth import (
-    _read_post_body,
-    error_response,
-    get_authenticated_user_id,
-    json_response,
-)
+        _read_post_body,
+        error_response,
+        get_authenticated_user_id,
+        json_response,
+    )
 
     user_id = get_authenticated_user_id(handler)
     if user_id is None:
@@ -396,11 +401,11 @@ def handle_get_preferences(handler: Any) -> None:
 def handle_post_settings_preferences(handler: Any) -> None:
     """POST /settings/preferences : valide et enregistre les préférences."""
     from auth import (
-    _read_post_body,
-    error_response,
-    get_authenticated_user_id,
-    json_response,
-)
+        _read_post_body,
+        error_response,
+        get_authenticated_user_id,
+        json_response,
+    )
 
     user_id = get_authenticated_user_id(handler)
     if user_id is None:
@@ -415,9 +420,7 @@ def handle_post_settings_preferences(handler: Any) -> None:
         error_response(handler, "Requête invalide", 400)
         return
     try:
-        body = json.loads(
-            _read_post_body(handler, content_length).decode("utf-8")
-        )
+        body = json.loads(_read_post_body(handler, content_length).decode("utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError):
         error_response(handler, "JSON invalide", 400)
         return
@@ -434,10 +437,13 @@ def handle_post_settings_preferences(handler: Any) -> None:
         return
     conn = _get_db_connection()
     try:
-        if conn.execute(
-            "SELECT 1 FROM users WHERE id = ?",
-            (user_id,),
-        ).fetchone() is None:
+        if (
+            conn.execute(
+                "SELECT 1 FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            is None
+        ):
             error_response(handler, "Non authentifié", 401)
             return
         set_preferences(conn, user_id, theme, font_size)
