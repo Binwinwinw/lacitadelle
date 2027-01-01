@@ -13,38 +13,36 @@ V3.1 fonctionnelle localement. La distribution source-only prend en charge
 Windows, Linux et macOS via `install.py`/`lancer.py` et les wrappers natifs.
 Un build PyInstaller Windows autonome est disponible; il télécharge runtime et
 GGUF au premier lancement et conserve les données sous `%APPDATA%\LaCitadelle\`.
-La suite contient 555 cas de test collectés; `.memory/decisions.md` comporte
+La suite contient 596 cas de test collectés; `.memory/decisions.md` comporte
 149 décisions.
 V3.0/V3.1 désignent les versions du périmètre d'authentification.
 
-<!-- Décisions comptées le 2026-12-01; 555 cas vérifiés par pytest
---collect-only le 2026-12-25. Suite complète du 2026-12-25 : 542 succès et 13
-échecs préexistants, identiques aux domaines déjà en échec avant C3/C4. Le
-résultat des vérifications ciblées est consigné dans JOURNALDESMODIFS.md. -->
+<!-- Décisions comptées le 2026-12-01; 596 cas vérifiés par pytest
+--collect-only le 2026-12-28. Suite complète du 2026-12-28 : succès et échecs préexistants, identiques aux domaines déjà en échec avant C3/C4. Le résultat des vérifications ciblées est consigné dans JOURNALDESMODIFs.md. -->
 
 ## Références projet
 
-| Fichier | Rôle |
-| --- | --- |
-| [README.md](./README.md) / [README.fr.md](./README.fr.md) | Guide du produit pour l'utilisateur |
-| [CONTRIBUTING.md](./CONTRIBUTING.md) / [CONTRIBUTING.fr.md](./CONTRIBUTING.fr.md) | Guide de contribution |
-| [LICENSE](./LICENSE) | Licence du projet |
-| [CHANGELOG.md](./CHANGELOG.md) | Pointeur vers les documents d'historique |
-| [AGENTS.md](./AGENTS.md) | Instructions et règles agents |
-| [ARCHITECTURE.md](./dev/docs/ARCHITECTURE.md) | Architecture et flux |
-| [CARTE-DEPOT.md](./dev/docs/CARTE-DEPOT.md) | Carte concise des domaines, points d’entrée et tests |
-| [RUNBOOK.md](./dev/docs/RUNBOOK.md) | Procédures d'exploitation manuelles |
-| [OBJECTIF.md](./dev/docs/OBJECTIF.md) | Objectifs et périmètre produit |
-| [ROADMAP.md](./dev/docs/ROADMAP.md) | Histoire du projet par phase |
-| [BACKLOG.md](./dev/docs/BACKLOG.md) | Tâches futures validées |
-| [JOURNALDEBORD.md](./dev/docs/JOURNALDEBORD.md) | Chronologie des sessions |
-| [JOURNALDESMODIFS.md](./dev/docs/JOURNALDESMODIFS.md) | Synthèse par commit |
-| [.memory/decisions.md](./.memory/decisions.md) | Décisions actées |
-| [.memory/instructions.md](./.memory/instructions.md) | Rappel et pointeurs agents |
-| [.memory/preferences.md](./.memory/preferences.md) | Préférences du décideur |
-| [.memory/quirks.md](./.memory/quirks.md) | Particularités et pièges |
-| [.memory/security.md](./.memory/security.md) | Règles de sécurité |
-| [TODO.md](./TODO.md) | Liste partagée des actions actives |
+| Fichier                                                                           | Rôle                                                 |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [README.md](./README.md) / [README.fr.md](./README.fr.md)                         | Guide du produit pour l'utilisateur                  |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) / [CONTRIBUTING.fr.md](./CONTRIBUTING.fr.md) | Guide de contribution                                |
+| [LICENSE](./LICENSE)                                                              | Licence du projet                                    |
+| [CHANGELOG.md](./CHANGELOG.md)                                                    | Pointeur vers les documents d'historique             |
+| [AGENTS.md](./AGENTS.md)                                                          | Instructions et règles agents                        |
+| [ARCHITECTURE.md](./dev/docs/ARCHITECTURE.md)                                     | Architecture et flux                                 |
+| [CARTE-DEPOT.md](./dev/docs/CARTE-DEPOT.md)                                       | Carte concise des domaines, points d’entrée et tests |
+| [RUNBOOK.md](./dev/docs/RUNBOOK.md)                                               | Procédures d'exploitation manuelles                  |
+| [OBJECTIF.md](./dev/docs/OBJECTIF.md)                                             | Objectifs et périmètre produit                       |
+| [ROADMAP.md](./dev/docs/ROADMAP.md)                                               | Histoire du projet par phase                         |
+| [BACKLOG.md](./dev/docs/BACKLOG.md)                                               | Tâches futures validées                              |
+| [JOURNALDEBORD.md](./dev/docs/JOURNALDEBORD.md)                                   | Chronologie des sessions                             |
+| [JOURNALDESMODIFS.md](./dev/docs/JOURNALDESMODIFS.md)                             | Synthèse par commit                                  |
+| [.memory/decisions.md](./.memory/decisions.md)                                    | Décisions actées                                     |
+| [.memory/instructions.md](./.memory/instructions.md)                              | Rappel et pointeurs agents                           |
+| [.memory/preferences.md](./.memory/preferences.md)                                | Préférences du décideur                              |
+| [.memory/quirks.md](./.memory/quirks.md)                                          | Particularités et pièges                             |
+| [.memory/security.md](./.memory/security.md)                                      | Règles de sécurité                                   |
+| [TODO.md](./TODO.md)                                                              | Liste partagée des actions actives                   |
 
 ## Ordre de lecture pour un contributeur ou un agent
 
@@ -71,16 +69,16 @@ directement : cette section est le résumé opérationnel pour Copilot.
 En cas de changement d'une règle, mettre à jour les deux.
 
 - **karpathy-guidelines.instructions.md** : hypothèses explicites avant de coder,
-   simplicité (pas d'abstraction spéculative), changements
-   chirurgicaux (ne toucher que ce qui est nécessaire), critères
-   vérifiables.
+  simplicité (pas d'abstraction spéculative), changements
+  chirurgicaux (ne toucher que ce qui est nécessaire), critères
+  vérifiables.
 - **ponytail.instructions.md** : YAGNI, réutiliser l'existant (stdlib >
-   dépendance installée > code nouveau), diff minimal, cause racine
-   des bugs (grep les callers).
+  dépendance installée > code nouveau), diff minimal, cause racine
+  des bugs (grep les callers).
 - **review-simplify-verif.instructions.md** : cycle obligatoire
-   Review → Simplify → Verif pour toute nouvelle fonctionnalité.
-   Interdit : coder → supposer → passer à autre chose. Statut final
-   explicite : OK / BLOQUÉ / PARTIEL.
+  Review → Simplify → Verif pour toute nouvelle fonctionnalité.
+  Interdit : coder → supposer → passer à autre chose. Statut final
+  explicite : OK / BLOQUÉ / PARTIEL.
 
 ### Cross-platform — Pièges à ne pas réintroduire
 
@@ -358,14 +356,14 @@ partagé.
 
 Le dossier `.memory/` contient la mémoire longue des agents, complémentaire à `AGENTS.md`. Chaque contenu vit à un seul endroit; ne pas dupliquer les règles déjà définies ici ou dans `.github/copilot-instructions.md`.
 
-| Fichier | Contenu | À lire quand |
-| --- | --- | --- |
-| `.memory/decisions.md` | Décisions actées (149) | Avant toute action structurante |
-| `.memory/instructions.md` | Rappel et pointeurs | En début de session |
-| `.memory/preferences.md` | Préférences du décideur | Avant de proposer une solution |
-| `.memory/quirks.md` | Pièges et particularités | Avant de coder |
-| `.memory/security.md` | Règles de sécurité | Avant tout code de sécurité |
-| `.memory/cleanup.log` | Artefact d'outil, ignoré par Git | Ne pas versionner |
+| Fichier                   | Contenu                          | À lire quand                    |
+| ------------------------- | -------------------------------- | ------------------------------- |
+| `.memory/decisions.md`    | Décisions actées (149)           | Avant toute action structurante |
+| `.memory/instructions.md` | Rappel et pointeurs              | En début de session             |
+| `.memory/preferences.md`  | Préférences du décideur          | Avant de proposer une solution  |
+| `.memory/quirks.md`       | Pièges et particularités         | Avant de coder                  |
+| `.memory/security.md`     | Règles de sécurité               | Avant tout code de sécurité     |
+| `.memory/cleanup.log`     | Artefact d'outil, ignoré par Git | Ne pas versionner               |
 
 Avant d'ajouter une règle dans `.memory/`, vérifier qu'elle n'existe pas déjà dans `AGENTS.md` ou `.github/copilot-instructions.md`; si elle existe, ajouter un pointeur plutôt que la recopier.
 

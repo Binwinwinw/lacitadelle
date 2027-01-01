@@ -63,6 +63,7 @@ from settings import (
     ChatModelProfile,
     _get_chat_model_profile,
     extract_model_name,
+    get_web_search_enabled,
     load_system_prompt,
 )
 from tokenizer import count_tokens
@@ -1073,7 +1074,7 @@ def handle_post_message(
         return
     content = content.strip()
     search_results: list[dict[str, str]] | None = None
-    if content.startswith("/search "):
+    if content.startswith("/search ") and get_web_search_enabled():
         search_query = content[len("/search ") :].strip()
         try:
             search_results = search_web(search_query)

@@ -97,6 +97,11 @@ def test_post_message_with_search_web():
         create_test_user(db_path, "alice", "secret123")
         token = login_as(opener, base_url, "alice", "secret123")
         session_id = create_session(opener, base_url, token)
+        resp = api_post(
+            opener, base_url, "/settings/web-search", token, {"enabled": True}
+        )
+        with resp:
+            assert resp.code == 200
         fake_results = [
             {
                 "title": "DuckDuckGo",
@@ -138,6 +143,54 @@ def test_post_message_with_search_web():
             db_path=db_path,
         )
         assert stored[0]["content"] == "/search Python"
+
+
+def test_post_message_with_search_web_disabled():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = create_session(opener, base_url, token)
+        with (
+            patch.object(
+                login_server, "call_llamafile", return_value="Bonjour!"
+            ) as call,
+            patch.object(chat, "search_web") as search_mock,
+        ):
+            response = api_post_message(
+                opener,
+                base_url,
+                token,
+                session_id,
+                {"content": "/search Python"},
+            )
+        with response:
+            assert response.code == 201
+        search_mock.assert_not_called()
+        sent_messages = call.call_args.args[0]
+        assert sent_messages[-1] == {"role": "user", "content": "/search Python"}
+
+
+def test_post_settings_web_search_toggle():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        assert chat.get_web_search_enabled() is False
+        resp = api_post(
+            opener, base_url, "/settings/web-search", token, {"enabled": True}
+        )
+        with resp:
+            assert resp.code == 200
+            result = json.loads(resp.read().decode("utf-8"))
+        assert result == {"saved": True, "web_search_enabled": True}
+        assert chat.get_web_search_enabled() is True
+        resp = api_post(
+            opener, base_url, "/settings/web-search", token, {"enabled": False}
+        )
+        with resp:
+            assert resp.code == 200
+            result = json.loads(resp.read().decode("utf-8"))
+        assert result == {"saved": True, "web_search_enabled": False}
+        assert chat.get_web_search_enabled() is False
 
 
 @pytest.mark.parametrize(

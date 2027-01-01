@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO WEB-SEARCH-CHAT — branchement du toggle web_search_enabled dans le chat
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/chat.py`, `dev/tools/login_server.py`, `dev/tools/settings.py`, `dev/tests/test_api_messages.py`, `dev/tests/_helpers.py`, `dev/docs/JOURNALDESMODIFS.md` et `AGENTS.md`.
+**Raison** : brancher le setting `web_search_enabled` sur la recherche Web DuckDuckGo (`/search`). `handle_post_message` vérifie désormais `get_web_search_enabled()` avant d’appeler `search_web`. Nouvelle route `POST /settings/web-search` pour activer/désactiver le toggle. Le handler `handle_post_settings_web_search` est ajouté dans `settings.py`. `get_web_search_enabled()` compare maintenant la valeur à `"1"` (au lieu de `bool(value)` qui rendait `"0"` truthy). Les tests couvrent les cas activé/désactivé et l’endpoint de bascule.
+**Impact** : la recherche Web reste désactivée par défaut. Le toggle est fonctionnel via l’API. 12 tests passent, 1 échec préexistant (`test_post_message_ok` attend Qwen3-4B). Compteur AGENTS.md mis à jour (555 → 596).
+
 ## [2026-12-28] GO WEB-SEARCH-TOGGLE — bascule de recherche Web dans les paramètres
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.

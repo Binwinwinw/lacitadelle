@@ -196,6 +196,7 @@ from static import (
 from settings import (
     handle_get_preferences,
     handle_post_settings_preferences,
+    handle_post_settings_web_search,
 )
 from admin import (
     count_active_admins,
@@ -430,6 +431,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 handle_post_change_password(self)
             elif path == "/settings/preferences":
                 handle_post_settings_preferences(self)
+            elif path == "/settings/web-search":
+                handle_post_settings_web_search(self)
             elif path == "/api/admin/users":
                 handle_post_api_admin_users_create(self)
             elif path == "/api/admin/model/use":

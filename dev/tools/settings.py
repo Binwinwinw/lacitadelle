@@ -187,7 +187,7 @@ WEB_SEARCH_SETTING_KEY = "web_search_enabled"
 def get_web_search_enabled() -> bool:
     """Retourne si la recherche Web est activée (désactivée par défaut)."""
     value = get_setting(WEB_SEARCH_SETTING_KEY, db_path=citadelle_memory.DB_PATH)
-    return bool(value) if value is not None else False
+    return value == "1"
 
 
 def _local_model_profile_config_path() -> Path:
@@ -462,4 +462,61 @@ def handle_post_settings_preferences(handler: Any) -> None:
     json_response(
         handler,
         {"saved": True, "theme": theme, "font_size": font_size},
+    )
+
+
+def handle_post_settings_web_search(handler: Any) -> None:
+    """POST /settings/web-search : bascule le setting web_search_enabled."""
+    from auth import (
+        _read_post_body,
+        error_response,
+        get_authenticated_user_id,
+        json_response,
+    )
+
+    user_id = get_authenticated_user_id(handler)
+    if user_id is None:
+        error_response(handler, "Non authentifié", 401)
+        return
+    try:
+        content_length = int(handler.headers.get("Content-Length", "0"))
+    except (TypeError, ValueError):
+        error_response(handler, "Requête invalide", 400)
+        return
+    if content_length <= 0 or content_length > 4096:
+        error_response(handler, "Requête invalide", 400)
+        return
+    try:
+        body = json.loads(_read_post_body(handler, content_length).decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        error_response(handler, "JSON invalide", 400)
+        return
+    if not isinstance(body, dict):
+        error_response(handler, "Corps invalide", 400)
+        return
+    enabled = body.get("enabled")
+    if not isinstance(enabled, bool):
+        error_response(handler, "Champ enabled invalide", 400)
+        return
+    conn = _get_db_connection()
+    try:
+        if (
+            conn.execute(
+                "SELECT 1 FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            is None
+        ):
+            error_response(handler, "Non authentifié", 401)
+            return
+        set_setting(
+            WEB_SEARCH_SETTING_KEY,
+            "1" if enabled else "0",
+            db_path=citadelle_memory.DB_PATH,
+        )
+    finally:
+        conn.close()
+    json_response(
+        handler,
+        {"saved": True, "web_search_enabled": enabled},
     )

@@ -49,10 +49,7 @@ def add_test_csrf_header(request) -> None:
         return
     if urlparse(request.full_url).path in ("/login", "/register"):
         return
-    headers = {
-        name.lower(): value
-        for name, value in request.header_items()
-    }
+    headers = {name.lower(): value for name, value in request.header_items()}
     if headers.get("x-csrf-token"):
         return
     cookie = SimpleCookie()
@@ -102,18 +99,14 @@ def login_as(opener, base_url: str, username: str, password: str) -> str:
     """S'authentifie par HTTP et retourne le cookie de session."""
     request = urllib.request.Request(
         f"{base_url}/login",
-        data=urlencode({"username": username, "password": password}).encode(
-            "utf-8"
-        ),
+        data=urlencode({"username": username, "password": password}).encode("utf-8"),
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
     response = open_no_redirect(opener, request)
     assert response.code == 302, f"Login failed: {response.code}"
     location = response.headers.get("Location", "")
-    assert location in ("/", "/change-password"), (
-        f"Unexpected Location: {location}"
-    )
+    assert location in ("/", "/change-password"), f"Unexpected Location: {location}"
     cookie = SimpleCookie()
     cookie.load(response.headers.get("Set-Cookie", ""))
     response.close()
@@ -146,6 +139,7 @@ def api_test_context():
             patch.object(citadelle_memory, "DB_PATH", db_path),
         ):
             citadelle_memory.migrate_to_v3(db_path)
+            citadelle_memory.migrate_to_v6(db_path)
             citadelle_memory.migrate_to_v11(db_path)
             citadelle_memory.migrate_to_v13(db_path)
             login_server.SESSIONS.clear()
