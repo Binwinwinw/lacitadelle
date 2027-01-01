@@ -181,6 +181,15 @@ def extract_model_name() -> str:
     return Path(recommended_model or get_default_model_for_env()).name
 
 
+WEB_SEARCH_SETTING_KEY = "web_search_enabled"
+
+
+def get_web_search_enabled() -> bool:
+    """Retourne si la recherche Web est activée (désactivée par défaut)."""
+    value = get_setting(WEB_SEARCH_SETTING_KEY, db_path=citadelle_memory.DB_PATH)
+    return bool(value) if value is not None else False
+
+
 def _local_model_profile_config_path() -> Path:
     return citadelle_memory.CITADELLE_DATA_DIR / "llamafile_config.local.json"
 

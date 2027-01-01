@@ -2,6 +2,13 @@
 
 Ce document résume les évolutions du produit et de sa distribution.
 
+## [2026-12-28] GO WEB-SEARCH-TOGGLE — bascule de recherche Web dans les paramètres
+
+**Commit** : ce commit; hash vérifiable dans l’historique Git.
+**Fichiers modifiés** : `dev/tools/settings.py` et ce journal.
+**Raison** : ajouter le setting `web_search_enabled` et sa fonction `get_web_search_enabled()` pour activer/désactiver la recherche Web DuckDuckGo via le préfixe `/search`. La recherche est désactivée par défaut.
+**Impact** : configuration uniquement; aucun changement de comportement au démarrage. Le toggle sera branché dans `chat.py` et `login_server.py` dans un lot suivant.
+
 ## [2026-12-28] GO DEV-PREPUSH-TRACE — consignation des lots Linux 11 à 13
 
 **Commit** : ce commit; hash vérifiable dans l’historique Git.
@@ -242,6 +249,7 @@ restent à faire.
 **Fichiers modifiés** : `CONTRIBUTING.md`, `CONTRIBUTING.fr.md`, `dev/docs/MODELES-TESTES.md`, ce journal.
 
 **Raison** : corriger deux écarts documentaires relevés dans `ETAT-PROJET.md` :
+
 1. `CONTRIBUTING.md` / `.fr.md` indiquaient encore "313 tests passés le 2026-11-23 (GO 18)"; mis à jour à "460 tests passés le 2026-12-01 (GO DEV-CONFIG-LOCAL-2)".
 2. `MODELES-TESTES.md` daté du 2026-11-19 manquait de la section détaillée d'Ornith-1.5-9B (champion 5/5, présent dans le bilan tests live mais sans sa propre section). Section Ornith ajoutée, date mise à jour au 2026-12-24, profil de génération (16 000/4 096) et conditions de sélection documentés.
 
@@ -2327,7 +2335,6 @@ aux sessions, sans dépendre uniquement de la cascade SQLite.
 la transaction; test d'intégration avec FK désactivées, réactivation et
 vérification d'une liste vide. Décision #42; 116 tests passent.
 
-
 ## [2026-10-24] Phase 10B-3c — Promotion/rétrogradation avec transfert admin
 
 **Commit** : Phase 10B-3c (identifiant consultable dans l'historique Git)
@@ -2958,7 +2965,6 @@ des fichiers suivis du dépôt à `e3a1082`.
 
 **Impact** : 82 entrées (81 fichiers suivis et `LISEZMOI.txt`), 219 243
 octets; SHA-256 vérifié identique après téléchargement depuis GitHub.
-
 
 ## [2026-10-30] Phase MEP — Préparation production
 
