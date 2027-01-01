@@ -28,9 +28,9 @@ from urllib.parse import urlparse
 
 import citadelle_memory
 from auth import (
-    LoginError,
     HTTP_TIMEOUT,
     MEMORY_DB_PATH,
+    LoginError,
     error_response,
     get_active_username,
     get_authenticated_user_id,
@@ -39,7 +39,6 @@ from auth import (
     read_cookie_token,
     revoke_session,
 )
-from settings import LLAMAFILE_PROXY_TIMEOUT, LLAMAFILE_URL
 from nodes.extract_text import (
     CHAT_DOCUMENT_EXTENSIONS,
     MAX_MARKDOWN_BYTES,
@@ -48,20 +47,23 @@ from nodes.extract_text import (
     extract_markdown_document,
 )
 from nodes.index_fts5 import index_fts5, index_fts5_segments, search_fts5
+from nodes.search_web import search_web
 from nodes.structured_worker import (
     StructuredWorkerError,
     StructuredWorkerRejected,
     StructuredWorkerTimeout,
     run_structured_worker,
 )
-from security_files import can_read, classify_file
 from security import _read_post_body, rate_limit_remaining, rate_limit_response
+from security_files import can_read, classify_file
 from settings import (
-    ChatModelProfile,
     DEFAULT_CHAT_MODEL_PROFILE,
+    LLAMAFILE_PROXY_TIMEOUT,
+    LLAMAFILE_URL,
+    ChatModelProfile,
+    _get_chat_model_profile,
     extract_model_name,
     load_system_prompt,
-    _get_chat_model_profile,
 )
 from tokenizer import count_tokens
 
@@ -101,8 +103,7 @@ def _safe_chat_upload_filename(filename: str) -> str:
 
 def _chat_upload_extensions_for_platform(platform: str) -> list[str]:
     if platform == "win32" or (
-        POSIX_CHAT_TEXT_UPLOADS_ENABLED
-        and platform in {"linux", "darwin"}
+        POSIX_CHAT_TEXT_UPLOADS_ENABLED and platform in {"linux", "darwin"}
     ):
         extensions = list(CHAT_DOCUMENT_EXTENSIONS)
     else:
@@ -136,10 +137,9 @@ def _parse_chat_upload(handler: Any) -> tuple[int, str, bytes]:
         content_length = int(handler.headers.get("Content-Length", "0"))
         body = _read_post_body(handler, content_length)
         message = BytesParser(policy=policy.default).parsebytes(
-            (
-                f"Content-Type: {content_type}\r\n"
-                "MIME-Version: 1.0\r\n\r\n"
-            ).encode("ascii")
+            (f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n").encode(
+                "ascii"
+            )
             + body
         )
     except (KeyError, UnicodeEncodeError, ValueError) as exc:
@@ -255,8 +255,7 @@ def handle_get_chat_upload_capabilities(handler: Any) -> None:
         user_role = get_user_role(user_id)
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[chat-upload] user role could not be read "
-            f"({type(exc).__name__})\n"
+            f"[chat-upload] user role could not be read ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -285,8 +284,7 @@ def handle_post_chat_upload(handler: Any) -> None:
         user_role = get_user_role(user_id)
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[chat-document] user role could not be read "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] user role could not be read ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -309,9 +307,7 @@ def handle_post_chat_upload(handler: Any) -> None:
     except ValueError as exc:
         error_response(handler, str(exc), HTTPStatus.BAD_REQUEST)
         return
-    platform_extensions = _chat_upload_extensions_for_platform(
-        CHAT_UPLOAD_PLATFORM
-    )
+    platform_extensions = _chat_upload_extensions_for_platform(CHAT_UPLOAD_PLATFORM)
     if Path(filename).suffix.lower() not in platform_extensions:
         error_response(
             handler,
@@ -390,8 +386,7 @@ def handle_post_chat_upload(handler: Any) -> None:
         return
     except StructuredWorkerError as exc:
         sys.stderr.write(
-            "[chat-document] structured worker failed "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] structured worker failed ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -409,8 +404,7 @@ def handle_post_chat_upload(handler: Any) -> None:
         return
     except OSError as exc:
         sys.stderr.write(
-            "[chat-document] temporary upload failed "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] temporary upload failed ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -450,8 +444,7 @@ def handle_post_chat_upload(handler: Any) -> None:
             )
             return
         sys.stderr.write(
-            "[chat-document] document insert failed "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] document insert failed ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -461,8 +454,7 @@ def handle_post_chat_upload(handler: Any) -> None:
         return
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[chat-document] document insert failed "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] document insert failed ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -501,8 +493,7 @@ def handle_delete_chat_document(
         )
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[chat-document] document removal failed "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] document removal failed ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -535,8 +526,7 @@ def handle_get_messages(
         )
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[messages] Conversation data could not be read "
-            f"({type(exc).__name__})\n"
+            f"[messages] Conversation data could not be read ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -563,8 +553,7 @@ def handle_get_messages(
             user_role = get_user_role(user_id)
         except sqlite3.Error as exc:
             sys.stderr.write(
-                "[chat-document] user role could not be read "
-                f"({type(exc).__name__})\n"
+                f"[chat-document] user role could not be read ({type(exc).__name__})\n"
             )
             error_response(
                 handler,
@@ -601,10 +590,10 @@ def _build_document_context(
     document_metadata: dict[str, Any] | None = None,
 ) -> tuple[str, bool]:
     """Construit un contexte complet court ou des passages FTS5 limités."""
-    if (
-        isinstance(document_metadata, dict)
-        and document_metadata.get("format") in {"csv", "json"}
-    ):
+    if isinstance(document_metadata, dict) and document_metadata.get("format") in {
+        "csv",
+        "json",
+    }:
         return _build_structured_document_context(
             document_content,
             question,
@@ -683,9 +672,8 @@ def _build_structured_document_context(
     if not document["is_partial"] and len(source) <= MAX_DOCUMENT_CONTEXT_CHARS:
         return source, False
 
-    sheet_context = (
-        f"Fiche {file_format.upper()} : "
-        + json.dumps(sheet, ensure_ascii=False, separators=(",", ":"))
+    sheet_context = f"Fiche {file_format.upper()} : " + json.dumps(
+        sheet, ensure_ascii=False, separators=(",", ":")
     )
     coverage = (
         f"Analyse partielle : {len(segments)}/{len(segments)} segments consultés."
@@ -725,9 +713,7 @@ def _build_structured_document_context(
         elif isinstance(segment.get("line_start"), int) and isinstance(
             segment.get("line_end"), int
         ):
-            locator = (
-                f"CSV lignes {segment['line_start']}–{segment['line_end']}"
-            )
+            locator = f"CSV lignes {segment['line_start']}–{segment['line_end']}"
         else:
             locator = "CSV en-tête"
         block = f"{locator}\n{segment['content']}"
@@ -773,9 +759,7 @@ def _get_document_chat_history_budget(
     fixed_tokens: int,
 ) -> int | None:
     history_budget = (
-        profile.context_budget_tokens
-        - profile.max_response_tokens
-        - fixed_tokens
+        profile.context_budget_tokens - profile.max_response_tokens - fixed_tokens
     )
     return history_budget if history_budget >= 0 else None
 
@@ -842,11 +826,7 @@ def call_llamafile(
         if chat_template_kwargs is not None
         else None
     )
-    thinking = (
-        int(enable_thinking)
-        if isinstance(enable_thinking, bool)
-        else None
-    )
+    thinking = int(enable_thinking) if isinstance(enable_thinking, bool) else None
     try:
         model_name = extract_model_name()
         payload = {
@@ -955,9 +935,7 @@ def call_llamafile(
                             )
                         response_data = {"usage": stream_usage}
                 else:
-                    response_data = json.loads(
-                        response.read().decode("utf-8")
-                    )
+                    response_data = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             error_category = "http"
             raise LoginError(f"Erreur HTTP llamafile : {exc.code}") from exc
@@ -979,25 +957,13 @@ def call_llamafile(
             error_category = "http"
             raise LoginError(f"Réponse llamafile invalide : {exc}") from exc
 
-        usage = (
-            response_data.get("usage")
-            if isinstance(response_data, dict)
-            else None
-        )
+        usage = response_data.get("usage") if isinstance(response_data, dict) else None
         if isinstance(usage, dict):
             value = usage.get("prompt_tokens")
-            if (
-                isinstance(value, int)
-                and not isinstance(value, bool)
-                and value >= 0
-            ):
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                 prompt_tokens = value
             value = usage.get("completion_tokens")
-            if (
-                isinstance(value, int)
-                and not isinstance(value, bool)
-                and value >= 0
-            ):
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                 completion_tokens = value
 
         if not stream:
@@ -1058,8 +1024,7 @@ def call_llamafile(
         except Exception as exc:
             with suppress(OSError):
                 sys.stderr.write(
-                    "[metrics] Inference metric not recorded "
-                    f"({type(exc).__name__})\n"
+                    f"[metrics] Inference metric not recorded ({type(exc).__name__})\n"
                 )
 
 
@@ -1107,6 +1072,13 @@ def handle_post_message(
         error_response(handler, "Champ stream invalide", HTTPStatus.BAD_REQUEST)
         return
     content = content.strip()
+    search_results: list[dict[str, str]] | None = None
+    if content.startswith("/search "):
+        search_query = content[len("/search ") :].strip()
+        try:
+            search_results = search_web(search_query)
+        except RuntimeError:
+            search_results = None
     if len(content) > MAX_CHAT_CHARS:
         error_response(
             handler,
@@ -1128,8 +1100,7 @@ def handle_post_message(
         model_name = extract_model_name()
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[model] Active model name could not be read "
-            f"({type(exc).__name__})\n"
+            f"[model] Active model name could not be read ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -1145,8 +1116,7 @@ def handle_post_message(
         )
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[chat-document] document could not be read "
-            f"({type(exc).__name__})\n"
+            f"[chat-document] document could not be read ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -1164,8 +1134,7 @@ def handle_post_message(
             user_role = get_user_role(user_id)
         except sqlite3.Error as exc:
             sys.stderr.write(
-                "[chat-document] user role could not be read "
-                f"({type(exc).__name__})\n"
+                f"[chat-document] user role could not be read ({type(exc).__name__})\n"
             )
             error_response(
                 handler,
@@ -1197,6 +1166,11 @@ def handle_post_message(
             return
 
     model_content = content
+    if search_results:
+        search_context = "Résultats de recherche Web :\n" + "\n".join(
+            f"- {r['title']}: {r['snippet']} ({r['url']})" for r in search_results
+        )
+        model_content = f"{search_context}\n\nQuestion : {search_query}"
     history_budget = MAX_DOCUMENT_CONTEXT_TOKENS
     if document is not None:
         document_content = document["content"]
@@ -1215,8 +1189,7 @@ def handle_post_message(
             )
         except (sqlite3.Error, ValueError) as exc:
             sys.stderr.write(
-                "[chat-document] scoped retrieval failed "
-                f"({type(exc).__name__})\n"
+                f"[chat-document] scoped retrieval failed ({type(exc).__name__})\n"
             )
             error_response(
                 handler,
@@ -1229,9 +1202,8 @@ def handle_post_message(
             document_context,
             is_partial,
         )
-        fixed_tokens = (
-            count_tokens(system_prompt, model_name)
-            + count_tokens(model_content, model_name)
+        fixed_tokens = count_tokens(system_prompt, model_name) + count_tokens(
+            model_content, model_name
         )
         history_budget = _get_document_chat_history_budget(
             model_profile,
@@ -1253,17 +1225,14 @@ def handle_post_message(
     )
     messages = [{"role": "system", "content": system_prompt}]
     messages.extend(
-        {"role": message["role"], "content": message["content"]}
-        for message in history
+        {"role": message["role"], "content": message["content"]} for message in history
     )
     messages.append({"role": "user", "content": model_content})
 
     document_generation_options: dict[str, Any] = {}
     if document is not None:
         document_generation_options["has_document"] = True
-        document_generation_options["max_tokens"] = (
-            model_profile.max_response_tokens
-        )
+        document_generation_options["max_tokens"] = model_profile.max_response_tokens
         if model_profile.thinking_toggle:
             document_generation_options["chat_template_kwargs"] = {
                 "enable_thinking": False
@@ -1274,8 +1243,7 @@ def handle_post_message(
             citadelle_memory.add_message(session_id, "user", content)
         except sqlite3.Error as exc:
             sys.stderr.write(
-                "[messages] User message could not be saved "
-                f"({type(exc).__name__})\n"
+                f"[messages] User message could not be saved ({type(exc).__name__})\n"
             )
             error_response(
                 handler,
@@ -1365,8 +1333,7 @@ def handle_post_message(
         )
     except sqlite3.Error as exc:
         sys.stderr.write(
-            "[messages] Conversation could not be saved "
-            f"({type(exc).__name__})\n"
+            f"[messages] Conversation could not be saved ({type(exc).__name__})\n"
         )
         error_response(
             handler,
@@ -1432,9 +1399,7 @@ def proxy_llamafile(
             )
     except urllib.error.HTTPError as exc:
         exc.close()
-        sys.stderr.write(
-            f"[llamafile-proxy] Upstream HTTP error {exc.code}\n"
-        )
+        sys.stderr.write(f"[llamafile-proxy] Upstream HTTP error {exc.code}\n")
         error_response(
             handler,
             "Le serveur de modèle a refusé la requête",
@@ -1443,8 +1408,7 @@ def proxy_llamafile(
         return
     except urllib.error.URLError as exc:
         sys.stderr.write(
-            "[llamafile-proxy] Upstream unavailable "
-            f"({type(exc.reason).__name__})\n"
+            f"[llamafile-proxy] Upstream unavailable ({type(exc.reason).__name__})\n"
         )
         error_response(
             handler,

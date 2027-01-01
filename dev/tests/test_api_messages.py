@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 citadelle_memory = importlib.import_module("citadelle_memory")
 login_server = importlib.import_module("login_server")
+chat = importlib.import_module("chat")
 from _helpers import (
     SESSION_COOKIE_NAME,
     api_post,
@@ -54,7 +55,9 @@ def test_post_message_ok():
         create_test_user(db_path, "alice", "secret123")
         token = login_as(opener, base_url, "alice", "secret123")
         session_id = create_session(opener, base_url, token)
-        with patch.object(login_server, "call_llamafile", return_value="Bonjour!") as call:
+        with patch.object(
+            login_server, "call_llamafile", return_value="Bonjour!"
+        ) as call:
             response = api_post_message(
                 opener,
                 base_url,
@@ -89,6 +92,54 @@ def test_post_message_ok():
         ]
 
 
+def test_post_message_with_search_web():
+    with api_test_context() as (base_url, opener, db_path):
+        create_test_user(db_path, "alice", "secret123")
+        token = login_as(opener, base_url, "alice", "secret123")
+        session_id = create_session(opener, base_url, token)
+        fake_results = [
+            {
+                "title": "DuckDuckGo",
+                "url": "https://duckduckgo.com/python",
+                "snippet": "Le langage Python est un langage de programmation.",
+            }
+        ]
+        with (
+            patch.object(
+                login_server, "call_llamafile", return_value="Bonjour!"
+            ) as call,
+            patch.object(chat, "search_web", return_value=fake_results),
+        ):
+            response = api_post_message(
+                opener,
+                base_url,
+                token,
+                session_id,
+                {"content": "/search Python"},
+            )
+        with response:
+            assert response.code == 201
+            result = json.loads(response.read().decode("utf-8"))
+        assert result["assistant_message"] == {
+            "role": "assistant",
+            "content": "Bonjour!",
+        }
+        sent_messages = call.call_args.args[0]
+        user_content = sent_messages[-1]["content"]
+        assert "Résultats de recherche Web :" in user_content
+        assert "DuckDuckGo" in user_content
+        assert "Python est un langage de programmation" in user_content
+        assert "Question : Python" in user_content
+
+        user_id = login_server.SESSIONS[token]
+        stored = citadelle_memory.get_messages_for_user(
+            user_id,
+            session_id,
+            db_path=db_path,
+        )
+        assert stored[0]["content"] == "/search Python"
+
+
 @pytest.mark.parametrize(
     ("body", "ensure_ascii", "status", "error"),
     [
@@ -104,7 +155,9 @@ def test_post_message_limits(body, ensure_ascii, status, error):
         create_test_user(db_path, "alice", "secret123")
         token = login_as(opener, base_url, "alice", "secret123")
         session_id = create_session(opener, base_url, token)
-        with patch.object(login_server, "call_llamafile", return_value="Bonjour!") as call:
+        with patch.object(
+            login_server, "call_llamafile", return_value="Bonjour!"
+        ) as call:
             with api_post_message(
                 opener, base_url, token, session_id, body, ensure_ascii=ensure_ascii
             ) as response:
@@ -220,11 +273,14 @@ def test_post_message_llamafile_error():
             assert response.code == 502
             result = json.loads(response.read().decode("utf-8"))
         assert "llamafile down" in result["error"]
-        assert citadelle_memory.get_messages_for_user(
-            login_server.SESSIONS[token],
-            session_id,
-            db_path=db_path,
-        ) == []
+        assert (
+            citadelle_memory.get_messages_for_user(
+                login_server.SESSIONS[token],
+                session_id,
+                db_path=db_path,
+            )
+            == []
+        )
 
 
 def run_all():
